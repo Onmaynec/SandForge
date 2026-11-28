@@ -150,7 +150,7 @@ public sealed class UpdateService
         if (checksumResponse.RequestMessage?.RequestUri is Uri checksumUri) ValidateDownloadUrl(checksumUri.AbsoluteUri);
         await using Stream checksumStream = await checksumResponse.Content.ReadAsStreamAsync(cancellationToken);
         byte[] checksumBuffer = new byte[4097];
-        int checksumLength = await checksumStream.ReadAtLeastAsync(checksumBuffer, checksumBuffer.Length, throwIfEndOfStream: false, cancellationToken);
+        int checksumLength = await checksumStream.ReadAtLeastAsync(checksumBuffer, checksumBuffer.Length, false, cancellationToken);
         if (checksumLength == checksumBuffer.Length) throw new InvalidDataException("Файл SHA-256 слишком большой.");
         string checksumText = Encoding.UTF8.GetString(checksumBuffer, 0, checksumLength).TrimStart('\uFEFF');
         string expectedHash = ParseChecksum(checksumText);

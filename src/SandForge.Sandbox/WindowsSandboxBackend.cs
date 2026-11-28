@@ -54,11 +54,18 @@ public sealed class WindowsSandboxBackend : ISandboxBackend
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(configurationPath)!
             };
+            DateTimeOffset launchTime = DateTimeOffset.UtcNow;
             Process? process = Process.Start(startInfo);
             if (process is null)
                 return Task.FromResult(new SandboxLaunchResult(false, null, "Windows не запустила конфигурацию .wsb."));
             // Keep the original handle, never reopen an arbitrary PID for termination.
             _ = process.Handle;
+            if (process.StartTime.ToUniversalTime() < launchTime.UtcDateTime)
+            {
+                int pid = process.Id;
+                process.Dispose();
+                return Task.FromResult(new SandboxLaunchResult(true, pid, "Sandbox запущена, принадлежность процесса не подтверждена."));
+            }
             if (!_owned.TryAdd(process.Id, process))
             {
                 process.Dispose();
