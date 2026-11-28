@@ -88,6 +88,7 @@ public sealed record SecurityEvaluationResult
     public required RiskLevel Risk { get; init; }
     public required IReadOnlyList<SecurityFinding> Findings { get; init; }
     public bool IsBlocked => Findings.Any(x => x.BlocksLaunch);
+    public bool RequiresConfirmation => Risk != RiskLevel.Low;
 }
 
 public sealed record SessionMount(string HostPath, string GuestPath, MountMode Mode);
@@ -112,6 +113,7 @@ public sealed record SessionPlan
     public required SessionSettings Session { get; init; }
     public required IReadOnlyList<SessionMount> Mounts { get; init; }
     public required IReadOnlyList<SessionMount> CacheMounts { get; init; }
+    public int CacheMaximumSizeMb { get; init; } = 2048;
     public required TargetDefinition Target { get; init; }
     public required IReadOnlyList<string> ArtifactCollectors { get; init; }
     public required ProvisioningFailurePolicy ProvisioningFailurePolicy { get; init; }
@@ -164,7 +166,7 @@ public sealed record CollectorResult
 
 public sealed record ArtifactImportResult(
     IReadOnlyList<SessionArtifact> Artifacts,
-    IReadOnlyList<CollectorResult> Collectors);
+    IReadOnlyList<CollectorResult> Collectors, bool IsTruncated = false);
 
 public sealed record SandboxSession
 {

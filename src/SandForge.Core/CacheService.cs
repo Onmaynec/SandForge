@@ -13,10 +13,13 @@ public sealed class CacheService
     };
 
     private readonly string _root;
+    private readonly string _dataDirectory;
 
     public CacheService(string dataDirectory)
     {
-        _root = Path.Combine(Path.GetFullPath(dataDirectory), "cache");
+        _dataDirectory = Path.GetFullPath(dataDirectory);
+        _root = Path.Combine(_dataDirectory, "cache");
+        SafePaths.RejectReparsePoints(_root);
         Directory.CreateDirectory(_root);
     }
 
@@ -26,7 +29,7 @@ public sealed class CacheService
     {
         ValidateType(type);
         string path = Path.Combine(_root, type.ToLowerInvariant());
-        EnsureInside(_root, path);
+        SafePaths.RequireInside(_root, path);
         Directory.CreateDirectory(path);
         return path;
     }
@@ -52,6 +55,8 @@ public sealed class CacheService
 
     public Task<CacheCleanupResult> CleanupAsync(string? type, bool dryRun, CancellationToken cancellationToken)
     {
+        using FileStream lease = SessionLease.TryAcquire(_dataDirectory, "shared-cache")
+            ?? throw new InvalidOperationException("Cache используется активной сессией.");
         string[] types = string.IsNullOrWhiteSpace(type) ? AllowedTypes.ToArray() : [type];
         int removed = 0;
         long reclaimed = 0;
@@ -59,7 +64,7 @@ public sealed class CacheService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string path = GetHostPath(item);
-            foreach (FileInfo file in new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories))
+            foreach (FileInfo file in SafePaths.EnumerateFiles(path).Select(file => new FileInfo(file)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 reclaimed += file.Length;
@@ -79,7 +84,7 @@ public sealed class CacheService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string path = GetHostPath(type);
-            List<FileInfo> files = new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories)
+            List<FileInfo> files = SafePaths.EnumerateFiles(path).Select(file => new FileInfo(file))
                 .OrderBy(x => x.LastWriteTimeUtc)
                 .ToList();
             long size = files.Sum(x => x.Length);
@@ -105,7 +110,7 @@ public sealed class CacheService
     private static long GetSize(DirectoryInfo directory, CancellationToken cancellationToken)
     {
         long size = 0;
-        foreach (FileInfo file in directory.EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (FileInfo file in SafePaths.EnumerateFiles(directory.FullName).Select(file => new FileInfo(file)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             size += file.Length;
@@ -117,16 +122,10 @@ public sealed class CacheService
     {
         foreach (DirectoryInfo child in directory.EnumerateDirectories())
         {
+            SafePaths.RejectReparsePoints(child.FullName);
             RemoveEmptyDirectories(child);
             if (!child.EnumerateFileSystemInfos().Any()) child.Delete();
         }
     }
 
-    private static void EnsureInside(string root, string candidate)
-    {
-        string normalizedRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        string normalizedCandidate = Path.GetFullPath(candidate);
-        if (!normalizedCandidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Cache path escaped the SandForge data directory.");
-    }
 }

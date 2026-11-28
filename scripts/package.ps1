@@ -1,12 +1,19 @@
-param([string]$Version = '0.5.0')
+param([string]$Version)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
+[xml]$Props = Get-Content -LiteralPath (Join-Path $Root 'Directory.Build.props') -Raw
+$Expected = [string]$Props.Project.PropertyGroup.Version
+if (-not $Version) { $Version = $Expected }
+if ($Version -ne $Expected -or $Version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$') { throw "Версия пакета не совпадает с Directory.Build.props." }
 $Out = Join-Path $Root 'artifacts'
 $Stage = Join-Path $Out "SandForge-$Version-win-x64"
 Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 
 dotnet publish (Join-Path $Root 'src\SandForge.Cli\SandForge.Cli.csproj') -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $Stage
+if ($LASTEXITCODE -ne 0) { throw 'Ошибка dotnet publish.' }
+$actual = & (Join-Path $Stage 'sandforge.exe') --version
+if ($LASTEXITCODE -ne 0 -or $actual -ne "SandForge $Version") { throw 'Неверная версия сборки.' }
 Copy-Item (Join-Path $Root 'templates') $Stage -Recurse
 Copy-Item (Join-Path $Root 'schemas') $Stage -Recurse
 Copy-Item (Join-Path $Root 'sandforge.json') $Stage
@@ -42,4 +49,10 @@ Remove-Item $Zip -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path "$Stage\*" -DestinationPath $Zip
 $Hash = (Get-FileHash $Zip -Algorithm SHA256).Hash
 "$Hash  $(Split-Path $Zip -Leaf)" | Set-Content -Encoding ASCII "$Zip.sha256"
+$Verify = Join-Path $Out "verify-$Version"
+Remove-Item -LiteralPath $Verify -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive -LiteralPath $Zip -DestinationPath $Verify
+& (Join-Path $Stage 'sandforge.exe') update verify-package $Verify --version $Version
+if ($LASTEXITCODE -ne 0) { throw 'Проверка manifest опубликованного архива не прошла.' }
+Remove-Item -LiteralPath $Verify -Recurse -Force
 Write-Host "Created $Zip"

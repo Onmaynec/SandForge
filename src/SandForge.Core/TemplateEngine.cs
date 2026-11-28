@@ -30,6 +30,7 @@ public sealed class TemplateEngine : ITemplateEngine
         CancellationToken cancellationToken)
     {
         string fullPath = EnsureInside(root, path);
+        SafePaths.RejectReparsePoints(fullPath);
         if (!stack.Add(fullPath)) throw new InvalidDataException($"Обнаружен цикл extends/includes: {Path.GetFileName(fullPath)}.");
         try
         {

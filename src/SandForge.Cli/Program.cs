@@ -10,11 +10,14 @@ return await SandForgeProgram.RunAsync(args);
 
 internal static class SandForgeProgram
 {
-    private const string CurrentVersion = "0.5.0";
+    private static readonly string CurrentVersion = typeof(SandForgeProgram).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion.Split('+')[0];
     private static UiText Text { get; set; } = UiText.Russian;
 
     public static async Task<int> RunAsync(string[] args)
     {
+        if (args.Length == 1 && args[0].ToLowerInvariant() is "--version" or "version") return Version();
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
         string baseDirectory = AppContext.BaseDirectory;
@@ -156,7 +159,9 @@ internal static class SandForgeProgram
     {
         if (args.Length < 2) return Unknown($"{args[0]} requires a file path");
         string template = ReadOption(args, "--template") ?? FindTemplate(baseDirectory, defaultTemplate);
-        SessionRunResult result = await coordinator.RunAsync(template, args[1], token);
+        SessionPlan plan = await coordinator.PlanAsync(template, args[1], token);
+        bool accepted = ConfirmPlan(plan, args);
+        SessionRunResult result = await coordinator.RunAsync(plan, accepted, null, token);
         Console.WriteLine(reports.ToConsole(result.Session));
         return ExitCode(result.Session.Status);
     }
@@ -178,19 +183,26 @@ internal static class SandForgeProgram
             .ToArray();
         if (templates.Length == 0) return Unknown("matrix template list is empty");
 
+        var planned = new List<(string Name, SessionPlan Plan, bool Accepted)>();
+        foreach (string name in templates)
+        {
+            string path = File.Exists(name) ? Path.GetFullPath(name) : FindTemplate(baseDirectory, name);
+            SessionPlan plan = await coordinator.PlanAsync(path, args[2], token);
+            planned.Add((name, plan, ConfirmPlan(plan, args)));
+        }
+
         using var gate = new SemaphoreSlim(parallel, parallel);
-        Task<MatrixItem>[] tasks = templates.Select(async templateName =>
+        Task<MatrixItem>[] tasks = planned.Select(async item =>
         {
             await gate.WaitAsync(token);
             try
             {
-                string templatePath = File.Exists(templateName) ? Path.GetFullPath(templateName) : FindTemplate(baseDirectory, templateName);
-                SessionRunResult result = await coordinator.RunAsync(templatePath, args[2], token);
-                return new MatrixItem(templateName, result, null);
+                SessionRunResult result = await coordinator.RunAsync(item.Plan, item.Accepted, null, token);
+                return new MatrixItem(item.Name, result, null);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                return new MatrixItem(templateName, null, exception.Message);
+                return new MatrixItem(item.Name, null, exception.Message);
             }
             finally { gate.Release(); }
         }).ToArray();
@@ -205,6 +217,16 @@ internal static class SandForgeProgram
         MatrixItem? detailed = results.FirstOrDefault(x => x.Result is not null);
         if (detailed?.Result is not null) Console.WriteLine("\n" + reports.ToConsole(detailed.Result.Session));
         return results.All(x => x.Result is not null && x.Result.Session.Status == SessionStatus.Completed) ? 0 : 9;
+    }
+
+    private static bool ConfirmPlan(SessionPlan plan, string[] args)
+    {
+        Console.Error.WriteLine($"{plan.TemplateName}: {RiskText(plan.Security.Risk)}, SHA-256 {plan.TargetSha256}");
+        foreach (SecurityFinding finding in plan.Security.Findings)
+            Console.Error.WriteLine($"[{finding.Code}] {finding.Message}");
+        if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !args.Contains("--allow-risk", StringComparer.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Политика безопасности: подтвердите ослабление изоляции параметром --allow-risk.");
+        return plan.Security.RequiresConfirmation;
     }
 
     private static async Task<int> SessionAsync(string[] args, SessionStore store, ReportWriter reports, string dataDirectory, CancellationToken token)
@@ -228,10 +250,7 @@ internal static class SandForgeProgram
         {
             SandboxSession? session = await store.FindAsync(args[2], token);
             if (session is null) return Unknown("session not found");
-            string sessionsRoot = Path.Combine(dataDirectory, "sessions");
-            if (!CleanupService.IsInside(sessionsRoot, session.WorkspacePath)) throw new InvalidDataException("Workspace path is outside the SandForge directory.");
-            if (Directory.Exists(session.WorkspacePath)) Directory.Delete(session.WorkspacePath, true);
-            await store.DeleteAsync(session.Id, token);
+            await new CleanupService(store).DeleteSessionAsync(session.Id, token, args.Contains("--confirm-stopped", StringComparer.OrdinalIgnoreCase));
             Console.WriteLine(Text.Format("Sessions_Deleted", session.Id));
             return 0;
         }
@@ -299,6 +318,13 @@ internal static class SandForgeProgram
     private static async Task<int> UpdateAsync(string[] args, UpdateService updater, UpdateSettingsStore settingsStore, CancellationToken token)
     {
         string action = args.Length > 1 ? args[1].ToLowerInvariant() : "status";
+        if (action == "verify-package")
+        {
+            if (args.Length < 3) return Unknown("update verify-package <directory> [--version <version>]");
+            await PackageVerifier.VerifyAsync(args[2], ReadOption(args, "--version") ?? CurrentVersion, token);
+            Console.WriteLine("OK: package manifest");
+            return 0;
+        }
         UpdateSettings settings = await settingsStore.LoadAsync(token);
         if (action == "status")
         {

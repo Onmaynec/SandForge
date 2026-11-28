@@ -10,6 +10,7 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
     public async Task<SessionPlan> CreateAsync(TemplateDefinition template, string targetPath, CancellationToken cancellationToken)
     {
         string fullTargetPath = Path.GetFullPath(targetPath);
+        SafePaths.RejectReparsePoints(fullTargetPath);
         if (!File.Exists(fullTargetPath)) throw new FileNotFoundException("Целевой файл не найден.", fullTargetPath);
         string hash = await ComputeSha256Async(fullTargetPath, cancellationToken);
         SecurityEvaluationResult security = await securityPolicyEngine.EvaluateAsync(template, fullTargetPath, cancellationToken);
@@ -20,6 +21,7 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
         {
             InstallerDefinition installer = template.Provisioning.Installers[i];
             string source = Path.GetFullPath(installer.SourcePath);
+            SafePaths.RejectReparsePoints(source);
             if (!File.Exists(source)) throw new FileNotFoundException("Локальный provisioning installer не найден.", source);
             string actualHash = await ComputeSha256Async(source, cancellationToken);
             if (!string.IsNullOrWhiteSpace(installer.Sha256) && !actualHash.Equals(NormalizeHash(installer.Sha256), StringComparison.OrdinalIgnoreCase))
@@ -39,7 +41,6 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
         if (template.Cache.Enabled)
         {
             var cache = new CacheService(_dataDirectory);
-            await cache.EnforceQuotaAsync(template.Cache.Types, template.Cache.MaximumSizeMb, cancellationToken);
             foreach (string type in template.Cache.Types.Distinct(StringComparer.OrdinalIgnoreCase))
                 cacheMounts.Add(new SessionMount(cache.GetHostPath(type), CacheService.GetGuestPath(type), MountMode.ReadWrite));
         }
@@ -54,8 +55,9 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
             TargetSha256 = hash,
             Sandbox = template.Sandbox,
             Session = template.Session,
-            Mounts = template.Mounts.Select(x => new SessionMount(Environment.ExpandEnvironmentVariables(x.Source), x.Destination, x.Mode)).ToList(),
+            Mounts = template.Mounts.Select(x => new SessionMount(Path.GetFullPath(Environment.ExpandEnvironmentVariables(x.Source)), x.Destination.Replace('/', '\\').TrimEnd('\\'), x.Mode)).ToList(),
             CacheMounts = cacheMounts,
+            CacheMaximumSizeMb = template.Cache.MaximumSizeMb,
             Target = template.Target,
             ArtifactCollectors = template.ArtifactCollectors.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             ProvisioningFailurePolicy = template.Provisioning.FailurePolicy,

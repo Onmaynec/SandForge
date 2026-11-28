@@ -278,7 +278,8 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
           }
 
           $marker=[ordered]@{schemaVersion=1;sessionId=$sessionId;targetExitCode=$exitCode;provisioningFailed=$provisioningFailed;startedAt=$startedAt.ToString('O');endedAt=[DateTimeOffset]::UtcNow.ToString('O')}
-          $marker | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $metaRoot 'completed.json')
+          $marker | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $metaRoot 'completed.tmp')
+          Move-Item -LiteralPath (Join-Path $metaRoot 'completed.tmp') -Destination (Join-Path $metaRoot 'completed.json') -Force
           Start-Sleep -Seconds 1
           Start-Process shutdown.exe -ArgumentList '/s','/t','1' -WindowStyle Hidden
         }

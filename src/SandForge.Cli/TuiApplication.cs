@@ -170,10 +170,7 @@ internal sealed class TuiApplication
             return;
         }
 
-        bool weakenedIsolation = plan.Security.Risk is RiskLevel.High or RiskLevel.Critical
-            || plan.Sandbox.Network != NetworkPolicy.Disabled
-            || plan.Sandbox.Clipboard != ClipboardPolicy.Disabled
-            || plan.Mounts.Any(x => x.Mode == MountMode.ReadWrite);
+        bool weakenedIsolation = plan.Security.RequiresConfirmation;
         string confirmation = weakenedIsolation ? _text["Prompt_ConfirmDangerousLaunch"] : _text["Prompt_ConfirmLaunch"];
         if (!AnsiConsole.Prompt(new ConfirmationPrompt(Markup.Escape(confirmation)) { DefaultValue = false })) return;
 
@@ -183,7 +180,7 @@ internal sealed class TuiApplication
             .StartAsync(_text["Run_Validating"], async context =>
             {
                 var progress = new DelegateProgress<SessionProgress>(value => context.Status(ProgressText(value)));
-                runResult = await _coordinator.RunAsync(selected.Path, targetPath, progress, cancellationToken);
+                runResult = await _coordinator.RunAsync(plan, true, progress, cancellationToken);
             });
 
         if (runResult is null) return;
@@ -266,11 +263,7 @@ internal sealed class TuiApplication
                 case SessionAction.Delete:
                     if (AnsiConsole.Prompt(new ConfirmationPrompt(Markup.Escape(_text.Format("Sessions_DeleteConfirm", selected.Id))) { DefaultValue = false }))
                     {
-                        string sessionsRoot = Path.Combine(_dataDirectory, "sessions");
-                        if (!CleanupService.IsInside(sessionsRoot, selected.WorkspacePath))
-                            throw new InvalidDataException("Session workspace is outside the SandForge data directory.");
-                        if (Directory.Exists(selected.WorkspacePath)) Directory.Delete(selected.WorkspacePath, true);
-                        await _store.DeleteAsync(selected.Id, cancellationToken);
+                        await _cleanup.DeleteSessionAsync(selected.Id, cancellationToken);
                         AnsiConsole.MarkupLine($"[green]{Markup.Escape(_text.Format("Sessions_Deleted", selected.Id))}[/]");
                     }
                     break;

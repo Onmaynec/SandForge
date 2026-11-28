@@ -18,10 +18,10 @@ public sealed class ReportWriter
     private readonly UiText _text;
     private readonly string _generatorVersion;
 
-    public ReportWriter(UiText? text = null, string generatorVersion = "0.5.0")
+    public ReportWriter(UiText? text = null, string? generatorVersion = null)
     {
         _text = text ?? UiText.Russian;
-        _generatorVersion = generatorVersion;
+        _generatorVersion = generatorVersion ?? typeof(ReportWriter).Assembly.GetName().Version!.ToString(3);
     }
 
     public UiText Text => _text;

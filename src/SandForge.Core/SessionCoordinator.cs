@@ -13,91 +13,156 @@ public sealed class SessionCoordinator(
     SessionStore sessionStore,
     string dataDirectory)
 {
-    public Task<SessionRunResult> RunAsync(string templatePath, string targetPath, CancellationToken cancellationToken) =>
-        RunAsync(templatePath, targetPath, progress: null, cancellationToken);
+    public async Task<SessionPlan> PlanAsync(string templatePath, string targetPath, CancellationToken cancellationToken)
+    {
+        TemplateDefinition template = await templateEngine.LoadAsync(templatePath, cancellationToken);
+        return await sessionPlanner.CreateAsync(template, targetPath, cancellationToken);
+    }
+
+    public async Task<SessionRunResult> RunAsync(string templatePath, string targetPath, CancellationToken cancellationToken)
+    {
+        SessionPlan plan = await PlanAsync(templatePath, targetPath, cancellationToken);
+        return await RunAsync(plan, false, null, cancellationToken);
+    }
 
     public async Task<SessionRunResult> RunAsync(
-        string templatePath,
-        string targetPath,
-        IProgress<SessionProgress>? progress,
-        CancellationToken cancellationToken)
+        SessionPlan plan, bool riskAccepted, IProgress<SessionProgress>? progress, CancellationToken cancellationToken)
     {
-        progress?.Report(new SessionProgress(SessionStatus.Validating));
-        TemplateDefinition template = await templateEngine.LoadAsync(templatePath, cancellationToken);
-        SessionPlan plan = await sessionPlanner.CreateAsync(template, targetPath, cancellationToken);
+        if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !riskAccepted))
+            throw new InvalidOperationException("Политика безопасности: требуется явное подтверждение плана (--allow-risk).");
+        using FileStream lease = SessionLease.TryAcquire(dataDirectory, plan.SessionId)
+            ?? throw new InvalidOperationException("Сессия уже используется другим процессом.");
+        if (await sessionStore.FindAsync(plan.SessionId, cancellationToken) is not null)
+            throw new InvalidDataException("План уже был выполнен.");
+        using FileStream? cacheLease = plan.CacheMounts.Count == 0 ? null : SessionLease.TryAcquire(dataDirectory, "shared-cache")
+            ?? throw new InvalidOperationException("Управляемый cache занят другой сессией.");
         int collectorCount = plan.ArtifactCollectors.Count;
+        progress?.Report(new SessionProgress(SessionStatus.Validating));
+        foreach (SessionMount mount in plan.Mounts.Concat(plan.CacheMounts))
+        {
+            SafePaths.RejectReparsePoints(mount.HostPath);
+            if (!Directory.Exists(mount.HostPath)) throw new InvalidDataException("Каталог подключения отсутствует.");
+            string managed = Path.GetFullPath(dataDirectory);
+            if (plan.Mounts.Contains(mount) && (SafePaths.IsInside(managed, mount.HostPath) || SafePaths.IsInside(mount.HostPath, managed)
+                || Path.TrimEndingDirectorySeparator(managed).Equals(Path.TrimEndingDirectorySeparator(mount.HostPath), StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Подключение пересекается с каталогом данных SandForge.");
+        }
 
+        if (plan.CacheMounts.Count > 0)
+            await new CacheService(dataDirectory).EnforceQuotaAsync(plan.CacheMounts.Select(m => Path.GetFileName(m.HostPath)), plan.CacheMaximumSizeMb, cancellationToken);
         progress?.Report(new SessionProgress(SessionStatus.Preparing, TotalCollectors: collectorCount));
-        SessionWorkspace workspace = await workspaceManager.PrepareAsync(plan, dataDirectory, cancellationToken);
-        string configurationPath = await configurationGenerator.GenerateAsync(plan, workspace, cancellationToken);
+        string workspaceRoot = Path.Combine(Path.GetFullPath(dataDirectory), "sessions", plan.SessionId);
+        if (Directory.Exists(workspaceRoot)) throw new InvalidDataException("Рабочий каталог уже существует.");
         var session = new SandboxSession
         {
             Id = plan.SessionId, TemplateId = plan.TemplateName, CreatedAt = DateTimeOffset.UtcNow,
-            Status = SessionStatus.Ready, WorkspacePath = workspace.Root, ConfigurationPath = configurationPath,
+            Status = SessionStatus.Preparing, WorkspacePath = workspaceRoot, ConfigurationPath = string.Empty,
             TargetFileHash = plan.TargetSha256, Risk = plan.Security.Risk,
             Cleanup = plan.Session.KeepWorkspace ? CleanupState.Kept : CleanupState.Pending
         };
         await sessionStore.SaveAsync(session, cancellationToken);
-        progress?.Report(new SessionProgress(SessionStatus.Ready, TotalCollectors: collectorCount));
-
-        SandboxAvailabilityResult availability = await sandboxBackend.CheckAvailabilityAsync(cancellationToken);
-        if (!availability.IsAvailable)
-            return await FailAsync(session, availability.Message, collectorCount, progress, cancellationToken);
-
-        session = session with { Status = SessionStatus.Starting, StartedAt = DateTimeOffset.UtcNow };
-        await sessionStore.SaveAsync(session, cancellationToken);
-        progress?.Report(new SessionProgress(SessionStatus.Starting, TotalCollectors: collectorCount));
-        SandboxLaunchResult launch = await sandboxBackend.LaunchAsync(configurationPath, cancellationToken);
-        if (!launch.Started)
-            return await FailAsync(session, launch.Message, collectorCount, progress, cancellationToken);
-
-        session = session with { Status = SessionStatus.Running, SandboxProcessId = launch.ProcessId };
-        await sessionStore.SaveAsync(session, cancellationToken);
-        progress?.Report(new SessionProgress(SessionStatus.Running, TotalCollectors: collectorCount));
-        string marker = Path.Combine(workspace.Output, ".sandforge", "completed.json");
-        if (!await WaitForCompletionAsync(marker, plan.Session.Timeout, cancellationToken))
+        int? ownedPid = null;
+        bool launchAttempted = false;
+        try
         {
-            ArtifactImportResult partialImport;
-            try { partialImport = await artifactManager.ImportAsync(workspace, cancellationToken); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            SessionWorkspace workspace = await workspaceManager.PrepareAsync(plan, dataDirectory, cancellationToken);
+            string configurationPath = await configurationGenerator.GenerateAsync(plan, workspace, cancellationToken);
+            SafePaths.Measure(workspace.Root, WorkspaceManager.MaximumWorkspaceBytes, cancellationToken);
+            session = session with { Status = SessionStatus.Ready, ConfigurationPath = configurationPath };
+            await sessionStore.SaveAsync(session, cancellationToken);
+            progress?.Report(new SessionProgress(SessionStatus.Ready, TotalCollectors: collectorCount));
+
+            SandboxAvailabilityResult availability = await sandboxBackend.CheckAvailabilityAsync(cancellationToken);
+            if (!availability.IsAvailable)
+                return await FailAsync(session, availability.Message, collectorCount, progress, cancellationToken);
+
+            session = session with { Status = SessionStatus.Starting, StartedAt = DateTimeOffset.UtcNow };
+            await sessionStore.SaveAsync(session, cancellationToken);
+            progress?.Report(new SessionProgress(SessionStatus.Starting, TotalCollectors: collectorCount));
+            launchAttempted = true;
+            SandboxLaunchResult launch = await sandboxBackend.LaunchAsync(configurationPath, cancellationToken);
+            if (!launch.Started)
+                return await FailAsync(session with { Cleanup = CleanupState.Kept }, launch.Message, collectorCount, progress, cancellationToken);
+
+            ownedPid = launch.ProcessId;
+            session = session with { Status = SessionStatus.Running, SandboxProcessId = ownedPid };
+            await sessionStore.SaveAsync(session, cancellationToken);
+            progress?.Report(new SessionProgress(SessionStatus.Running, TotalCollectors: collectorCount));
+            string marker = Path.Combine(workspace.Output, ".sandforge", "completed.json");
+            if (!await WaitForCompletionAsync(workspace, marker, plan.Session.Timeout, cancellationToken))
             {
-                partialImport = new ArtifactImportResult(Array.Empty<SessionArtifact>(), Array.Empty<CollectorResult>());
+                bool stopped = await StopOwnedAsync(ownedPid);
+                ArtifactImportResult partialImport;
+                try { partialImport = await artifactManager.ImportAsync(workspace, cancellationToken); }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    partialImport = new ArtifactImportResult(Array.Empty<SessionArtifact>(), Array.Empty<CollectorResult>());
+                }
+                session = session with
+                {
+                    Status = SessionStatus.TimedOut,
+                    Cleanup = CleanupState.Kept,
+                    EndedAt = DateTimeOffset.UtcNow,
+                    Artifacts = partialImport.Artifacts,
+                    Collectors = partialImport.Collectors,
+                    Error = stopped ? "Timeout; клиент Sandbox остановлен, workspace сохранён для проверки." : "Timeout; остановка Sandbox не подтверждена, workspace сохранён."
+                };
+                await sessionStore.SaveAsync(session, cancellationToken);
+                progress?.Report(new SessionProgress(
+                    session.Status,
+                    partialImport.Collectors.Count,
+                    collectorCount));
+                return new SessionRunResult(session, null);
             }
+
+            CompletionMarker completion = await ReadMarkerAsync(marker, plan.SessionId, cancellationToken);
+            session = session with { Status = SessionStatus.Collecting };
+            await sessionStore.SaveAsync(session, cancellationToken);
+            progress?.Report(new SessionProgress(SessionStatus.Collecting, TotalCollectors: collectorCount));
+            ArtifactImportResult imported = await artifactManager.ImportAsync(workspace, cancellationToken);
+            bool collectorFailed = imported.IsTruncated || imported.Collectors.Any(x => !string.IsNullOrWhiteSpace(x.Error));
             session = session with
             {
-                Status = SessionStatus.TimedOut,
+                Status = completion.TargetExitCode == 0 && !collectorFailed ? SessionStatus.Completed : SessionStatus.Partial,
                 EndedAt = DateTimeOffset.UtcNow,
-                Artifacts = partialImport.Artifacts,
-                Collectors = partialImport.Collectors,
-                Error = "Маркер завершения не получен до истечения timeout."
+                Artifacts = imported.Artifacts,
+                Collectors = imported.Collectors,
+                Error = completion.TargetExitCode != 0
+                    ? $"Целевой процесс завершился с кодом {completion.TargetExitCode}."
+                    : collectorFailed ? "Сбор результатов неполный: ошибка collector или превышена квота." : null
             };
             await sessionStore.SaveAsync(session, cancellationToken);
-            progress?.Report(new SessionProgress(
-                session.Status,
-                partialImport.Collectors.Count,
-                collectorCount));
+            progress?.Report(new SessionProgress(session.Status, imported.Collectors.Count, collectorCount));
             return new SessionRunResult(session, null);
         }
-
-        CompletionMarker completion = await ReadMarkerAsync(marker, plan.SessionId, cancellationToken);
-        session = session with { Status = SessionStatus.Collecting };
-        await sessionStore.SaveAsync(session, cancellationToken);
-        progress?.Report(new SessionProgress(SessionStatus.Collecting, TotalCollectors: collectorCount));
-        ArtifactImportResult imported = await artifactManager.ImportAsync(workspace, cancellationToken);
-        bool collectorFailed = imported.Collectors.Any(x => !string.IsNullOrWhiteSpace(x.Error));
-        session = session with
+        catch (OperationCanceledException)
         {
-            Status = completion.TargetExitCode == 0 && !collectorFailed ? SessionStatus.Completed : SessionStatus.Partial,
-            EndedAt = DateTimeOffset.UtcNow,
-            Artifacts = imported.Artifacts,
-            Collectors = imported.Collectors,
-            Error = completion.TargetExitCode != 0
-                ? $"Целевой процесс завершился с кодом {completion.TargetExitCode}."
-                : collectorFailed ? "Один или несколько collectors завершились с ошибкой." : null
-        };
-        await sessionStore.SaveAsync(session, cancellationToken);
-        progress?.Report(new SessionProgress(session.Status, imported.Collectors.Count, collectorCount));
-        return new SessionRunResult(session, null);
+            bool stopped = await StopOwnedAsync(ownedPid);
+            session = session with { Status = SessionStatus.Cancelled, EndedAt = DateTimeOffset.UtcNow,
+                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped ? "Сессия отменена, клиент остановлен." : "Сессия отменена; остановка не подтверждена." };
+            await sessionStore.SaveAsync(session, CancellationToken.None);
+            progress?.Report(new SessionProgress(session.Status));
+            throw;
+        }
+        catch (Exception exception)
+        {
+            bool stopped = await StopOwnedAsync(ownedPid);
+            session = session with { Status = SessionStatus.Failed, EndedAt = DateTimeOffset.UtcNow,
+                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped || !launchAttempted ? exception.Message : exception.Message + " Остановка не подтверждена." };
+            await sessionStore.SaveAsync(session, CancellationToken.None);
+            throw;
+        }
+        finally
+        {
+            if (ownedPid is int pid) sandboxBackend.Release(pid);
+        }
+    }
+
+    private async Task<bool> StopOwnedAsync(int? processId)
+    {
+        if (processId is not int pid) return false;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        return await sandboxBackend.StopAsync(pid, timeout.Token);
     }
 
     private async Task<SessionRunResult> FailAsync(
@@ -115,20 +180,23 @@ public sealed class SessionCoordinator(
 
     internal static async Task<CompletionMarker> ReadMarkerAsync(string path, string expectedSessionId, CancellationToken cancellationToken)
     {
+        SafePaths.RejectReparsePoints(path);
+        if (new FileInfo(path).Length > 65536) throw new InvalidDataException("Маркер завершения превышает лимит.");
         await using FileStream stream = File.OpenRead(path);
         CompletionMarker marker = await JsonSerializer.DeserializeAsync<CompletionMarker>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken)
             ?? throw new InvalidDataException("Маркер завершения пуст.");
-        if (marker.SchemaVersion != 1 || !marker.SessionId.Equals(expectedSessionId, StringComparison.Ordinal))
+        if (marker.SchemaVersion != 1 || !string.Equals(marker.SessionId, expectedSessionId, StringComparison.Ordinal))
             throw new InvalidDataException("Маркер завершения не прошёл проверку.");
         return marker;
     }
 
-    private static async Task<bool> WaitForCompletionAsync(string marker, TimeSpan timeout, CancellationToken cancellationToken)
+    private static async Task<bool> WaitForCompletionAsync(SessionWorkspace workspace, string marker, TimeSpan timeout, CancellationToken cancellationToken)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            SafePaths.Measure(workspace.Root, WorkspaceManager.MaximumWorkspaceBytes, cancellationToken);
             if (File.Exists(marker)) return true;
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }

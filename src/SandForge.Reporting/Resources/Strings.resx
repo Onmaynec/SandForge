@@ -11,10 +11,10 @@
 
 Использование:
   sandforge doctor
-  sandforge run &lt;файл&gt; [--template &lt;путь&gt;]
-  sandforge run-script &lt;файл&gt; [--template &lt;путь&gt;]
-  sandforge test-installer &lt;файл&gt; [--template &lt;путь&gt;]
-  sandforge matrix run &lt;файл&gt; --templates &lt;имя1,имя2&gt; [--parallel 2]
+  sandforge run &lt;файл&gt; [--template &lt;путь&gt;] [--allow-risk]
+  sandforge run-script &lt;файл&gt; [--template &lt;путь&gt;] [--allow-risk]
+  sandforge test-installer &lt;файл&gt; [--template &lt;путь&gt;] [--allow-risk]
+  sandforge matrix run &lt;файл&gt; --templates &lt;имя1,имя2&gt; [--parallel 2] [--allow-risk]
   sandforge session list|show|delete [id]
   sandforge report &lt;id&gt; [--format console|json|html]
   sandforge recover
