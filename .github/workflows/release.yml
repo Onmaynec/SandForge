@@ -3,7 +3,8 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['Directory.Build.props']
+    paths: ['Directory.Build.props', '.github/workflows/release.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -28,12 +29,14 @@ jobs:
           if ($env:REF_TYPE -eq 'tag' -and $tag -ne $env:REF_NAME) { throw 'Tag не совпадает с версией проекта.' }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $PSNativeCommandUseErrorActionPreference = $false
           $null = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             "publish=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           } else {
             "publish=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
+          exit 0
       - name: Tests
         if: steps.version.outputs.publish == 'true'
         run: dotnet test SandForge.sln -c Release
