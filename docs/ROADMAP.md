@@ -1,6 +1,6 @@
 # 🗺️ Roadmap SandForge
 
-Актуальная стабильная версия: **`0.5.0`**. Сборка и checksum опубликованы в [GitHub Release v0.5.0](https://github.com/Onmaynec/SandForge/releases/tag/v0.5.0).
+Актуальная стабильная версия: **`0.5.1`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
 
 ## ✅ 0.1.0-alpha — Безопасный сквозной сценарий
 
@@ -57,6 +57,15 @@
 - [x] contract tests для текущих и legacy-форматов;
 - [x] стабильный тег `v0.5.0`, Windows x64 ZIP и checksum;
 - [ ] миграции между будущими версиями схем и долгосрочное окно поддержки — [#14](https://github.com/Onmaynec/SandForge/issues/14).
+
+## 0.5.1 — Надёжность и безопасность
+
+- [x] единый план и явное подтверждение CLI/TUI/Matrix;
+- [x] повторная проверка SHA-256, защита путей и лимиты;
+- [x] полная проверка package manifest и безопасная распаковка;
+- [x] блокировки сессий и updater, сохранение workspace при timeout;
+- [x] регрессионные тесты, универсальный workflow публикации.
+- [ ] ручная приёмка остановки и восстановления на реальной Windows Sandbox.
 
 ## 🚧 0.6.0 — Trust model и подписи
 

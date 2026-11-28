@@ -31,6 +31,8 @@ public interface ISandboxBackend
 {
     Task<SandboxAvailabilityResult> CheckAvailabilityAsync(CancellationToken cancellationToken);
     Task<SandboxLaunchResult> LaunchAsync(string configurationPath, CancellationToken cancellationToken);
+    Task<bool> StopAsync(int processId, CancellationToken cancellationToken);
+    void Release(int processId);
 }
 
 public interface IArtifactManager

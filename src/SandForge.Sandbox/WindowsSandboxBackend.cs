@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Concurrent;
 using SandForge.Core;
 using SandForge.Domain;
 
@@ -6,6 +7,8 @@ namespace SandForge.Sandbox;
 
 public sealed class WindowsSandboxBackend : ISandboxBackend
 {
+    private readonly ConcurrentDictionary<int, Process> _owned = new();
+
     public async Task<SandboxAvailabilityResult> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) return new(false, "SandForge требуется Windows 10 или Windows 11.");
@@ -51,14 +54,49 @@ public sealed class WindowsSandboxBackend : ISandboxBackend
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(configurationPath)!
             };
+            DateTimeOffset launchTime = DateTimeOffset.UtcNow;
             Process? process = Process.Start(startInfo);
-            return Task.FromResult(process is null
-                ? new SandboxLaunchResult(false, null, "Windows не запустила конфигурацию .wsb.")
-                : new SandboxLaunchResult(true, process.Id, "Windows Sandbox запущена."));
+            if (process is null)
+                return Task.FromResult(new SandboxLaunchResult(false, null, "Windows не запустила конфигурацию .wsb."));
+            // Keep the original handle, never reopen an arbitrary PID for termination.
+            _ = process.Handle;
+            if (process.StartTime.ToUniversalTime() < launchTime.UtcDateTime)
+            {
+                int pid = process.Id;
+                process.Dispose();
+                return Task.FromResult(new SandboxLaunchResult(true, pid, "Sandbox запущена, принадлежность процесса не подтверждена."));
+            }
+            if (!_owned.TryAdd(process.Id, process))
+            {
+                process.Dispose();
+                return Task.FromResult(new SandboxLaunchResult(false, null, "Не удалось зарегистрировать процесс Sandbox."));
+            }
+            return Task.FromResult(new SandboxLaunchResult(true, process.Id, "Windows Sandbox запущена."));
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return Task.FromResult(new SandboxLaunchResult(false, null, exception.Message));
         }
+    }
+    public async Task<bool> StopAsync(int processId, CancellationToken cancellationToken)
+    {
+        if (!_owned.TryGetValue(processId, out Process? process)) return false;
+        try
+        {
+            // A shell launcher may already have exited while a guest still exists.
+            if (process.HasExited) return false;
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(cancellationToken);
+            return process.HasExited;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    public void Release(int processId)
+    {
+        if (_owned.TryRemove(processId, out Process? process)) process.Dispose();
     }
 }

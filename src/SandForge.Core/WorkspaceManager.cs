@@ -1,19 +1,24 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using SandForge.Domain;
 
 namespace SandForge.Core;
 
 public sealed class WorkspaceManager : IWorkspaceManager
 {
+    public const long MaximumWorkspaceBytes = 8L * 1024 * 1024 * 1024;
+
     public async Task<SessionWorkspace> PrepareAsync(
         SessionPlan plan,
         string dataDirectory,
         CancellationToken cancellationToken)
     {
         string sessionsRoot = Path.Combine(Path.GetFullPath(dataDirectory), "sessions");
+        SafePaths.RejectReparsePoints(sessionsRoot);
         Directory.CreateDirectory(sessionsRoot);
         string root = Path.Combine(sessionsRoot, plan.SessionId);
-        EnsureInside(sessionsRoot, root);
+        SafePaths.RequireInside(sessionsRoot, root);
+        if (Directory.Exists(root)) throw new InvalidDataException("Рабочий каталог сессии уже существует.");
 
         var workspace = new SessionWorkspace
         {
@@ -31,7 +36,7 @@ public sealed class WorkspaceManager : IWorkspaceManager
             Directory.CreateDirectory(directory);
 
         string destination = Path.Combine(workspace.Input, plan.TargetFileName);
-        await CopyAsync(plan.TargetSourcePath, destination, cancellationToken);
+        long copied = await CopyAsync(plan.TargetSourcePath, destination, plan.TargetSha256, MaximumWorkspaceBytes, cancellationToken);
 
         if (plan.Installers.Count > 0)
         {
@@ -40,7 +45,7 @@ public sealed class WorkspaceManager : IWorkspaceManager
             foreach (ProvisioningInstallerPlan installer in plan.Installers)
             {
                 string installerDestination = Path.Combine(provisioningDirectory, Path.GetFileName(installer.GuestPath));
-                await CopyAsync(installer.SourcePath, installerDestination, cancellationToken);
+                copied += await CopyAsync(installer.SourcePath, installerDestination, installer.Sha256, MaximumWorkspaceBytes - copied, cancellationToken);
             }
         }
 
@@ -49,19 +54,28 @@ public sealed class WorkspaceManager : IWorkspaceManager
         return workspace;
     }
 
-    private static async Task CopyAsync(string source, string destination, CancellationToken cancellationToken)
+    private static async Task<long> CopyAsync(string source, string destination, string expectedHash, long remaining, CancellationToken cancellationToken)
     {
+        SafePaths.RejectReparsePoints(source);
+        SafePaths.RejectReparsePoints(destination);
         await using FileStream input = new(source, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
-        await input.CopyToAsync(output, cancellationToken);
-    }
-
-    private static void EnsureInside(string root, string candidate)
-    {
-        string normalizedRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        string normalizedCandidate = Path.GetFullPath(candidate);
-        if (!normalizedCandidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Workspace path escaped the SandForge data directory.");
+        if (input.Length > remaining) throw new InvalidDataException("Превышена квота входных файлов сессии.");
+        await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous);
+        byte[] buffer = new byte[81920];
+        long count = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            if (read > remaining - count) throw new InvalidDataException("Превышена квота входных файлов сессии.");
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            count += read;
+        }
+        await output.FlushAsync(cancellationToken);
+        output.Position = 0;
+        string actual = Convert.ToHexString(await SHA256.HashDataAsync(output, cancellationToken));
+        if (!actual.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Содержимое входного файла изменилось после утверждения плана.");
+        return count;
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };

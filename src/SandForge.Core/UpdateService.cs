@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -122,22 +121,45 @@ public sealed class UpdateService
 
         ValidateDownloadUrl(check.PackageUrl);
         ValidateDownloadUrl(check.ChecksumUrl);
-        string versionRoot = Path.Combine(_updatesDirectory, check.LatestVersion);
+        if (SemanticVersion.TryParse(check.LatestVersion) is null ||
+            !System.Text.RegularExpressions.Regex.IsMatch(check.LatestVersion, @"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$") ||
+            SemanticVersion.Compare(check.LatestVersion, check.CurrentVersion) <= 0)
+            throw new InvalidDataException("Недопустимая версия обновления.");
+        SafePaths.RejectReparsePoints(_updatesDirectory);
+        string lockPath = Path.Combine(_updatesDirectory, "update.lock");
+        SafePaths.RejectReparsePoints(lockPath);
+        try
+        {
+            using FileStream claim = new(lockPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (IOException) { return new UpdateApplyResult(false, "Обновление уже выполняется или требует восстановления.", null); }
+        bool handedOff = false;
+        try
+        {
+        string versionRoot = Path.Combine(_updatesDirectory, check.LatestVersion + "-" + Guid.NewGuid().ToString("N"));
         string packagePath = Path.Combine(versionRoot, "package.zip");
         string stagePath = Path.Combine(versionRoot, "stage");
         string backupPath = Path.Combine(versionRoot, "backup");
         Directory.CreateDirectory(versionRoot);
-        if (Directory.Exists(stagePath)) Directory.Delete(stagePath, true);
+        await File.WriteAllTextAsync(lockPath, versionRoot, cancellationToken);
         Directory.CreateDirectory(stagePath);
 
         await DownloadAsync(check.PackageUrl, packagePath, cancellationToken);
-        string checksumText = await _httpClient.GetStringAsync(check.ChecksumUrl, cancellationToken);
+        using HttpResponseMessage checksumResponse = await _httpClient.GetAsync(check.ChecksumUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        checksumResponse.EnsureSuccessStatusCode();
+        if (checksumResponse.RequestMessage?.RequestUri is Uri checksumUri) ValidateDownloadUrl(checksumUri.AbsoluteUri);
+        await using Stream checksumStream = await checksumResponse.Content.ReadAsStreamAsync(cancellationToken);
+        byte[] checksumBuffer = new byte[4097];
+        int checksumLength = await checksumStream.ReadAtLeastAsync(checksumBuffer, checksumBuffer.Length, false, cancellationToken);
+        if (checksumLength == checksumBuffer.Length) throw new InvalidDataException("Файл SHA-256 слишком большой.");
+        string checksumText = Encoding.UTF8.GetString(checksumBuffer, 0, checksumLength).TrimStart('\uFEFF');
         string expectedHash = ParseChecksum(checksumText);
         string actualHash = await ComputeSha256Async(packagePath, cancellationToken);
         if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"SHA-256 обновления не совпадает. Ожидался {expectedHash}, получен {actualHash}.");
 
-        ExtractSafely(packagePath, stagePath);
+        PackageVerifier.Extract(packagePath, stagePath);
+        await PackageVerifier.VerifyAsync(stagePath, check.LatestVersion, cancellationToken);
         if (!File.Exists(Path.Combine(stagePath, "sandforge.exe"))) throw new InvalidDataException("Package обновления не содержит sandforge.exe.");
         string scriptPath = Path.Combine(versionRoot, "apply-update.ps1");
         await File.WriteAllTextAsync(scriptPath, BuildApplyScript(), new UTF8Encoding(false), cancellationToken);
@@ -164,30 +186,31 @@ public sealed class UpdateService
         start.ArgumentList.Add(backupPath);
         start.ArgumentList.Add("-Version");
         start.ArgumentList.Add(check.LatestVersion);
-        Process.Start(start);
+        start.ArgumentList.Add("-LockPath");
+        start.ArgumentList.Add(lockPath);
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить процесс обновления.");
+        handedOff = true;
         return new UpdateApplyResult(true, $"Обновление до {check.LatestVersion} подготовлено и будет применено после завершения SandForge.", scriptPath);
+        }
+        finally { if (!handedOff) File.Delete(lockPath); }
     }
 
     private async Task DownloadAsync(string url, string path, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri is Uri finalUri) ValidateDownloadUrl(finalUri.AbsoluteUri);
         await using Stream input = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using FileStream output = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await input.CopyToAsync(output, cancellationToken);
-    }
-
-    private static void ExtractSafely(string packagePath, string destination)
-    {
-        string normalizedDestination = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        using ZipArchive archive = ZipFile.OpenRead(packagePath);
-        foreach (ZipArchiveEntry entry in archive.Entries)
+        if (response.Content.Headers.ContentLength > PackageVerifier.MaximumPackageBytes) throw new InvalidDataException("Пакет слишком большой.");
+        byte[] buffer = new byte[81920];
+        long count = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
         {
-            string target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
-            if (!target.StartsWith(normalizedDestination, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Package обновления содержит небезопасный путь.");
-            if (string.IsNullOrEmpty(entry.Name)) { Directory.CreateDirectory(target); continue; }
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, true);
+            if (read > PackageVerifier.MaximumPackageBytes - count) throw new InvalidDataException("Пакет слишком большой.");
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            count += read;
         }
     }
 
@@ -197,28 +220,62 @@ public sealed class UpdateService
           [Parameter(Mandatory=$true)][string]$InstallPath,
           [Parameter(Mandatory=$true)][string]$StagePath,
           [Parameter(Mandatory=$true)][string]$BackupPath,
-          [Parameter(Mandatory=$true)][string]$Version
+          [Parameter(Mandatory=$true)][string]$Version,
+          [Parameter(Mandatory=$true)][string]$LockPath
         )
         $ErrorActionPreference='Stop'
-        Wait-Process -Id $ProcessId -ErrorAction SilentlyContinue
-        Remove-Item $BackupPath -Recurse -Force -ErrorAction SilentlyContinue
-        New-Item -ItemType Directory -Force -Path $BackupPath | Out-Null
-        $preservePortable = Test-Path (Join-Path $InstallPath 'portable.mode')
+        $backupComplete=$false
+        $mutating=$false
+        $recovered=$false
+        function Assert-NoLinks($Path) {
+          $item=Get-Item -LiteralPath $Path -Force
+          if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){ throw "Reparse point in update tree." }
+          if($item.PSIsContainer){
+            Get-ChildItem -LiteralPath $Path -Force | ForEach-Object { Assert-NoLinks $_.FullName }
+          }
+        }
+        function Get-AppFiles {
+          Get-ChildItem -LiteralPath $InstallPath -Force | Where-Object { $_.Name -ne 'data' }
+        }
         try {
-          Get-ChildItem $InstallPath -Force | Where-Object { $_.Name -notin @('data') } | ForEach-Object {
-            Copy-Item $_.FullName $BackupPath -Recurse -Force
+          Wait-Process -Id $ProcessId -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $BackupPath | Out-Null
+          Get-AppFiles | ForEach-Object {
+            Assert-NoLinks $_.FullName
+            Copy-Item -LiteralPath $_.FullName -Destination $BackupPath -Recurse -Force
           }
-          Get-ChildItem $StagePath -Force | Where-Object { $_.Name -notin @('portable.mode','data') } | ForEach-Object {
-            Copy-Item $_.FullName $InstallPath -Recurse -Force
+          $backupComplete=$true
+          $mutating=$true
+          Get-AppFiles | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+          Get-ChildItem -LiteralPath $StagePath -Force | Where-Object { $_.Name -notin @('portable.mode','data') } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $InstallPath -Recurse -Force
           }
-          if($preservePortable){ New-Item -ItemType File -Force -Path (Join-Path $InstallPath 'portable.mode') | Out-Null }
-          $verify=Start-Process -FilePath (Join-Path $InstallPath 'sandforge.exe') -ArgumentList '--version' -Wait -PassThru
-          if($verify.ExitCode -ne 0){ throw "Новая версия завершила self-check с кодом $($verify.ExitCode)." }
-          "SandForge $Version installed at $([DateTimeOffset]::UtcNow.ToString('O'))" | Set-Content -Encoding UTF8 (Join-Path $InstallPath 'update.log')
+          if(Test-Path -LiteralPath (Join-Path $BackupPath 'portable.mode')){
+            New-Item -ItemType File -Force -Path (Join-Path $InstallPath 'portable.mode') | Out-Null
+          }
+          if(Test-Path -LiteralPath (Join-Path $BackupPath 'sandforge.json')){
+            Copy-Item -LiteralPath (Join-Path $BackupPath 'sandforge.json') -Destination $InstallPath -Force
+          }
+          $stdout=Join-Path (Split-Path -Parent $BackupPath) 'self-check.txt'
+          $verify=Start-Process -FilePath (Join-Path $InstallPath 'sandforge.exe') -ArgumentList '--version' -RedirectStandardOutput $stdout -Wait -PassThru
+          if($verify.ExitCode -ne 0 -or (Get-Content -LiteralPath $stdout -Raw).Trim() -ne "SandForge $Version"){
+            throw "Новая версия не прошла проверку номера версии."
+          }
+          "SandForge $Version installed at $([DateTimeOffset]::UtcNow.ToString('O'))" | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $InstallPath 'update.log')
+          $recovered=$true
         } catch {
-          Get-ChildItem $BackupPath -Force | ForEach-Object { Copy-Item $_.FullName $InstallPath -Recurse -Force }
-          $_ | Out-String | Set-Content -Encoding UTF8 (Join-Path $InstallPath 'update-error.log')
+          try {
+            if($mutating -and $backupComplete){
+              Get-AppFiles | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+              Get-ChildItem -LiteralPath $BackupPath -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $InstallPath -Recurse -Force }
+            }
+            $recovered=$true
+          } finally {
+            $_ | Out-String | Set-Content -Encoding UTF8 -LiteralPath (Join-Path (Split-Path -Parent $BackupPath) 'update-error.log')
+          }
           exit 1
+        } finally {
+          if($recovered){ Remove-Item -LiteralPath $LockPath -Force }
         }
         """;
 
@@ -249,7 +306,7 @@ public sealed class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", "0.3"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.5.1"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }

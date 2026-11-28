@@ -1,4 +1,4 @@
-# ⌨️ Команды SandForge 0.5.0
+# ⌨️ Команды SandForge 0.5.1
 
 ## Общие команды
 
@@ -90,7 +90,10 @@ sandforge matrix run .\Application.exe --templates minimal,isolated-analysis
 sandforge matrix run .\Application.exe --templates minimal,installer-test --parallel 2
 ```
 
-Каждый шаблон создаёт отдельную сессию. Допустимый `--parallel`: от 1 до 4.
+Каждый шаблон создаёт отдельную сессию. Для плана с риском выше Low требуется явный `--allow-risk` (для `run`, `run-script`, `test-installer` и `matrix run`). Запрещённые политикой планы не разрешаются этим флагом. Matrix предварительно строит и проверяет все планы до запуска. Сессии с общим writable cache не запускаются одновременно.
+ Допустимый `--parallel`: от 1 до 4.
+
+Для сохранённого workspace после ручной проверки закрытия Sandbox: `sandforge session delete <id> --confirm-stopped`. Активные или заблокированные другим процессом сессии не удаляются.
 
 ## Managed cache
 
@@ -106,12 +109,13 @@ sandforge cache clean
 ```powershell
 sandforge update status
 sandforge update check
+sandforge update verify-package .\unpacked --version 0.5.1
 sandforge update install [--yes]
 sandforge update auto on|off [--apply]
 sandforge update channel stable|preview
 ```
 
-`update check` возвращает exit code `20`, когда найдена новая версия. Релиз `v0.5.0` публикует Windows x64 ZIP и отдельный SHA-256 checksum.
+`update check` возвращает exit code `20`, когда найдена новая версия. Релиз `v0.5.1` публикует Windows x64 ZIP и отдельный SHA-256 checksum.
 
 ## Exit codes
 

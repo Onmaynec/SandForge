@@ -4,60 +4,86 @@ using SandForge.Domain;
 
 namespace SandForge.Core;
 
-public sealed class ArtifactManager : IArtifactManager
+public sealed class ArtifactManager(long maximumTotalBytes = 1024L * 1024 * 1024) : IArtifactManager
 {
     private const long MaximumArtifactBytes = 256L * 1024L * 1024L;
     private const int MaximumArtifacts = 10_000;
 
     public async Task<ArtifactImportResult> ImportAsync(SessionWorkspace workspace, CancellationToken cancellationToken)
     {
+        if (maximumTotalBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumTotalBytes));
+        long remaining = Math.Min(maximumTotalBytes, WorkspaceManager.MaximumWorkspaceBytes - SafePaths.Measure(workspace.Root, WorkspaceManager.MaximumWorkspaceBytes, cancellationToken));
+        bool truncated = false;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var artifacts = new List<SessionArtifact>();
         var collectors = new List<CollectorResult>();
         Directory.CreateDirectory(workspace.Artifacts);
 
         if (Directory.Exists(workspace.Output))
         {
-            foreach (string source in Directory.EnumerateFiles(workspace.Output, "*", SearchOption.AllDirectories))
+            foreach (string source in SafePaths.EnumerateFiles(workspace.Output))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (artifacts.Count >= MaximumArtifacts) break;
+                if (artifacts.Count >= MaximumArtifacts) { truncated = true; break; }
                 string relative = Path.GetRelativePath(workspace.Output, source).Replace('\\', '/');
                 if (relative.Equals(".sandforge/completed.json", StringComparison.OrdinalIgnoreCase) ||
-                    relative.Equals(".sandforge/bootstrap-error.txt", StringComparison.OrdinalIgnoreCase)) continue;
+                    relative.Equals(".sandforge/bootstrap-error.txt", StringComparison.OrdinalIgnoreCase) ||
+                    relative.Equals(".sandforge/completed.tmp", StringComparison.OrdinalIgnoreCase)) continue;
 
                 string type = relative.StartsWith(".sandforge/collectors/", StringComparison.OrdinalIgnoreCase)
                     ? "collector"
                     : "user-output";
                 string publicRelative = type == "collector" ? relative[".sandforge/".Length..] : relative;
-                SessionArtifact? artifact = await ImportFileAsync(source, publicRelative, type, workspace.Artifacts, cancellationToken);
-                if (artifact is null) continue;
+                if (!seen.Add(publicRelative)) throw new InvalidDataException("Конфликт путей артефактов.");
+                if (type == "user-output" && publicRelative.StartsWith("collectors/", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Каталог collectors зарезервирован.");
+                SessionArtifact? artifact = await ImportFileAsync(source, publicRelative, type, workspace.Artifacts, remaining, cancellationToken);
+                if (artifact is null) { truncated = true; continue; }
+                remaining -= artifact.Size;
                 artifacts.Add(artifact);
-                if (type == "collector") collectors.Add(await InspectCollectorAsync(source, publicRelative, cancellationToken));
+                if (type == "collector") collectors.Add(await InspectCollectorAsync(Path.Combine(workspace.Artifacts, publicRelative), publicRelative, cancellationToken));
             }
         }
 
         string manifestPath = Path.Combine(workspace.Metadata, "artifacts.json");
         Directory.CreateDirectory(workspace.Metadata);
-        await File.WriteAllTextAsync(manifestPath, JsonSerializer.Serialize(new { artifacts, collectors }, new JsonSerializerOptions { WriteIndented = true }), cancellationToken);
-        return new ArtifactImportResult(artifacts, collectors);
+        await File.WriteAllTextAsync(manifestPath, JsonSerializer.Serialize(new { artifacts, collectors, truncated }, new JsonSerializerOptions { WriteIndented = true }), cancellationToken);
+        return new ArtifactImportResult(artifacts, collectors, truncated);
     }
 
-    private static async Task<SessionArtifact?> ImportFileAsync(string source, string relative, string type, string artifactDirectory, CancellationToken cancellationToken)
+    private static async Task<SessionArtifact?> ImportFileAsync(string source, string relative, string type, string artifactDirectory, long remaining, CancellationToken cancellationToken)
     {
-        FileInfo info = new(source);
-        if (info.Length > MaximumArtifactBytes) return null;
+        SafePaths.RejectReparsePoints(source);
         string destination = Path.GetFullPath(Path.Combine(artifactDirectory, relative.Replace('/', Path.DirectorySeparatorChar)));
-        string root = Path.GetFullPath(artifactDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Обнаружена попытка выхода пути артефакта за пределы каталога.");
+        SafePaths.RequireInside(artifactDirectory, destination);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.Copy(source, destination, overwrite: true);
+        await using FileStream input = new(source, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        long limit = Math.Min(remaining, MaximumArtifactBytes);
+        if (input.Length > limit) return null;
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        long total = 0;
+        try
+        {
+            await using (FileStream output = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                byte[] buffer = new byte[81920];
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    if (read > limit - total) return null;
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    total += read;
+                }
+            }
+            File.Move(temporary, destination, overwrite: true);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
         return new SessionArtifact
         {
             Id = Guid.NewGuid().ToString("N"),
             Type = type,
             RelativePath = relative,
-            Size = info.Length,
+            Size = total,
             Sha256 = await ComputeSha256Async(destination, cancellationToken),
             CreatedAt = DateTimeOffset.UtcNow
         };
