@@ -30,6 +30,9 @@ public sealed class SessionCoordinator(
     {
         if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !riskAccepted))
             throw new InvalidOperationException("Политика безопасности: требуется явное подтверждение плана (--allow-risk).");
+        if (plan.TemplateTrust is { } trust && (trust.Status != TemplateTrustStatus.Trusted || trust.Fingerprint is null ||
+            new TemplateTrustStore(dataDirectory).Status(trust.Fingerprint) != TemplateTrustStatus.Trusted))
+            throw new InvalidDataException("Доверие к подписи шаблона отозвано или не подтверждено.");
         using FileStream lease = SessionLease.TryAcquire(dataDirectory, plan.SessionId)
             ?? throw new InvalidOperationException("Сессия уже используется другим процессом.");
         if (await sessionStore.FindAsync(plan.SessionId, cancellationToken) is not null)
@@ -55,7 +58,7 @@ public sealed class SessionCoordinator(
         if (Directory.Exists(workspaceRoot)) throw new InvalidDataException("Рабочий каталог уже существует.");
         var session = new SandboxSession
         {
-            Id = plan.SessionId, TemplateId = plan.TemplateName, CreatedAt = DateTimeOffset.UtcNow,
+            Id = plan.SessionId, TemplateId = plan.TemplateName, TemplateTrust = plan.TemplateTrust, CreatedAt = DateTimeOffset.UtcNow,
             Status = SessionStatus.Preparing, WorkspacePath = workspaceRoot, ConfigurationPath = string.Empty,
             TargetFileHash = plan.TargetSha256, Risk = plan.Security.Risk,
             Cleanup = plan.Session.KeepWorkspace ? CleanupState.Kept : CleanupState.Pending

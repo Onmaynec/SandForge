@@ -71,17 +71,21 @@ public sealed class UpdateService
     private readonly string _baseDirectory;
     private readonly string _updatesDirectory;
     private readonly HttpClient _httpClient;
+    private readonly ReleaseVerifier _releaseVerifier;
 
-    public UpdateService(string baseDirectory, string dataDirectory, HttpClient? httpClient = null)
+    public UpdateService(string baseDirectory, string dataDirectory, HttpClient? httpClient = null, ReleaseVerifier? releaseVerifier = null)
     {
         _baseDirectory = Path.GetFullPath(baseDirectory);
         _updatesDirectory = Path.Combine(Path.GetFullPath(dataDirectory), "updates");
         Directory.CreateDirectory(_updatesDirectory);
         _httpClient = httpClient ?? SharedClient;
+        _releaseVerifier = releaseVerifier ?? new ReleaseVerifier();
     }
 
     public async Task<UpdateCheckResult> CheckAsync(string currentVersion, UpdateSettings settings, CancellationToken cancellationToken)
     {
+        if (!settings.Repository.Equals(GitHubReleaseAttestationVerifier.Repository, StringComparison.OrdinalIgnoreCase))
+            return new UpdateCheckResult(currentVersion, null, false, null, null, "Обновления разрешены только из официального репозитория Onmaynec/SandForge.");
         string endpoint = $"https://api.github.com/repos/{settings.Repository}/releases?per_page=30";
         using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cancellationToken);
         if (!response.IsSuccessStatusCode)
@@ -90,7 +94,7 @@ public sealed class UpdateService
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         List<ReleaseDto> releases = await JsonSerializer.DeserializeAsync<List<ReleaseDto>>(stream, JsonOptions, cancellationToken) ?? [];
         ReleaseDto? release = releases
-            .Where(x => !x.Draft && (settings.Channel == "preview" || !x.Prerelease))
+            .Where(x => !x.Draft && (settings.Channel == "preview" || (!x.Prerelease && !x.TagName.Contains('-'))))
             .Select(x => new { Release = x, Version = SemanticVersion.TryParse(x.TagName) })
             .Where(x => x.Version is not null)
             .OrderByDescending(x => x.Version)
@@ -102,27 +106,32 @@ public sealed class UpdateService
         string packageName = $"SandForge-{latest}-win-x64.zip";
         AssetDto? package = release.Assets.FirstOrDefault(x => x.Name.Equals(packageName, StringComparison.OrdinalIgnoreCase));
         AssetDto? checksum = release.Assets.FirstOrDefault(x => x.Name.Equals(packageName + ".sha256", StringComparison.OrdinalIgnoreCase));
-        bool available = SemanticVersion.Compare(latest, currentVersion) > 0;
+        AssetDto? metadata = release.Assets.FirstOrDefault(x => x.Name == packageName + ".release.json");
+        AssetDto? bundle = release.Assets.FirstOrDefault(x => x.Name == packageName + ".bundle.jsonl");
+        bool available = SemanticVersion.TryParse(currentVersion) is not null && SemanticVersion.Compare(latest, currentVersion) > 0;
         string message = available
             ? $"Доступна версия {latest}."
             : $"Установлена актуальная версия {currentVersion}.";
-        if (available && (package is null || checksum is null))
-            return new UpdateCheckResult(currentVersion, latest, false, null, null, $"Релиз {latest} не содержит package или SHA-256.");
-        return new UpdateCheckResult(currentVersion, latest, available, package?.BrowserDownloadUrl, checksum?.BrowserDownloadUrl, message);
+        if (available && (package is null || checksum is null || metadata is null || bundle is null))
+            return new UpdateCheckResult(currentVersion, latest, false, null, null, $"Релиз {latest} не содержит package, SHA-256, release metadata или attestation bundle.");
+        return new UpdateCheckResult(currentVersion, latest, available, package?.BrowserDownloadUrl, checksum?.BrowserDownloadUrl, message, metadata?.BrowserDownloadUrl, bundle?.BrowserDownloadUrl);
     }
 
     public async Task<UpdateApplyResult> ApplyAsync(UpdateCheckResult check, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) return new UpdateApplyResult(false, "Автообновление package поддерживается только на Windows.", null);
-        if (!check.IsUpdateAvailable || string.IsNullOrWhiteSpace(check.LatestVersion) || string.IsNullOrWhiteSpace(check.PackageUrl) || string.IsNullOrWhiteSpace(check.ChecksumUrl))
+        if (!check.IsUpdateAvailable || string.IsNullOrWhiteSpace(check.LatestVersion) || string.IsNullOrWhiteSpace(check.PackageUrl) || string.IsNullOrWhiteSpace(check.ChecksumUrl) || string.IsNullOrWhiteSpace(check.MetadataUrl) || string.IsNullOrWhiteSpace(check.BundleUrl))
             return new UpdateApplyResult(false, "Нет подготовленного обновления.", null);
         string executable = Path.Combine(_baseDirectory, "sandforge.exe");
         if (!File.Exists(executable)) return new UpdateApplyResult(false, "Команда update install доступна только в опубликованной win-x64 сборке.", null);
 
-        ValidateDownloadUrl(check.PackageUrl);
-        ValidateDownloadUrl(check.ChecksumUrl);
-        if (SemanticVersion.TryParse(check.LatestVersion) is null ||
-            !System.Text.RegularExpressions.Regex.IsMatch(check.LatestVersion, @"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$") ||
+        string assetName = $"SandForge-{check.LatestVersion}-win-x64.zip";
+        ValidateReleaseAsset(check.PackageUrl, check.LatestVersion, assetName);
+        ValidateReleaseAsset(check.ChecksumUrl, check.LatestVersion, assetName + ".sha256");
+        ValidateReleaseAsset(check.MetadataUrl, check.LatestVersion, assetName + ".release.json");
+        ValidateReleaseAsset(check.BundleUrl, check.LatestVersion, assetName + ".bundle.jsonl");
+        if (SemanticVersion.TryParse(check.CurrentVersion) is null || SemanticVersion.TryParse(check.LatestVersion) is null ||
+            !ReleaseVerifier.IsVersion(check.LatestVersion) ||
             SemanticVersion.Compare(check.LatestVersion, check.CurrentVersion) <= 0)
             throw new InvalidDataException("Недопустимая версия обновления.");
         SafePaths.RejectReparsePoints(_updatesDirectory);
@@ -144,7 +153,12 @@ public sealed class UpdateService
         await File.WriteAllTextAsync(lockPath, versionRoot, cancellationToken);
         Directory.CreateDirectory(stagePath);
 
+        string metadataPath = Path.Combine(versionRoot, "release.json");
+        string bundlePath = Path.Combine(versionRoot, "bundle.jsonl");
+        await DownloadAsync(check.MetadataUrl, metadataPath, cancellationToken, ReleaseVerifier.MaximumMetadataBytes);
+        await DownloadAsync(check.BundleUrl, bundlePath, cancellationToken, ReleaseVerifier.MaximumBundleBytes);
         await DownloadAsync(check.PackageUrl, packagePath, cancellationToken);
+        await _releaseVerifier.VerifyAsync(packagePath, metadataPath, bundlePath, check.LatestVersion, cancellationToken);
         using HttpResponseMessage checksumResponse = await _httpClient.GetAsync(check.ChecksumUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         checksumResponse.EnsureSuccessStatusCode();
         if (checksumResponse.RequestMessage?.RequestUri is Uri checksumUri) ValidateDownloadUrl(checksumUri.AbsoluteUri);
@@ -195,20 +209,20 @@ public sealed class UpdateService
         finally { if (!handedOff) File.Delete(lockPath); }
     }
 
-    private async Task DownloadAsync(string url, string path, CancellationToken cancellationToken)
+    private async Task DownloadAsync(string url, string path, CancellationToken cancellationToken, long maximumBytes = PackageVerifier.MaximumPackageBytes)
     {
         using HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         if (response.RequestMessage?.RequestUri is Uri finalUri) ValidateDownloadUrl(finalUri.AbsoluteUri);
         await using Stream input = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using FileStream output = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (response.Content.Headers.ContentLength > PackageVerifier.MaximumPackageBytes) throw new InvalidDataException("Пакет слишком большой.");
+        if (response.Content.Headers.ContentLength > maximumBytes) throw new InvalidDataException("Пакет слишком большой.");
         byte[] buffer = new byte[81920];
         long count = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
         {
-            if (read > PackageVerifier.MaximumPackageBytes - count) throw new InvalidDataException("Пакет слишком большой.");
+            if (read > maximumBytes - count) throw new InvalidDataException("Пакет слишком большой.");
             await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             count += read;
         }
@@ -292,6 +306,12 @@ public sealed class UpdateService
         return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
     }
 
+    private static void ValidateReleaseAsset(string url, string version, string asset)
+    {
+        string expected = $"https://github.com/{GitHubReleaseAttestationVerifier.Repository}/releases/download/v{version}/{asset}";
+        if (!url.Equals(expected, StringComparison.Ordinal)) throw new InvalidDataException("URL не соответствует официальному артефакту релиза.");
+    }
+
     private static void ValidateDownloadUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps)
@@ -306,7 +326,7 @@ public sealed class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.5.1"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.6.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }
@@ -337,10 +357,10 @@ public sealed class UpdateService
         public static SemanticVersion? TryParse(string value)
         {
             string normalized = NormalizeVersion(value);
+            if (!ReleaseVerifier.IsVersion(normalized)) return null;
             string[] parts = normalized.Split('-', 2);
             string[] numbers = parts[0].Split('.');
-            if (numbers.Length < 2 || !int.TryParse(numbers[0], out int major) || !int.TryParse(numbers[1], out int minor)) return null;
-            int patch = numbers.Length > 2 && int.TryParse(numbers[2], out int parsedPatch) ? parsedPatch : 0;
+            if (numbers.Length != 3 || !int.TryParse(numbers[0], out int major) || !int.TryParse(numbers[1], out int minor) || !int.TryParse(numbers[2], out int patch)) return null;
             return new SemanticVersion(major, minor, patch, parts.Length > 1 ? parts[1] : null);
         }
 
@@ -361,7 +381,17 @@ public sealed class UpdateService
             if (core != 0) return core;
             if (Prerelease is null && other.Prerelease is not null) return 1;
             if (Prerelease is not null && other.Prerelease is null) return -1;
-            return string.Compare(Prerelease, other.Prerelease, StringComparison.OrdinalIgnoreCase);
+            if (Prerelease is null || other.Prerelease is null) return 0;
+            string[] a = Prerelease.Split('.');
+            string[] b = other.Prerelease.Split('.');
+            for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
+            {
+                bool an = a[i].All(char.IsAsciiDigit), bn = b[i].All(char.IsAsciiDigit);
+                int result = an && bn ? (a[i].Length != b[i].Length ? a[i].Length.CompareTo(b[i].Length) : string.CompareOrdinal(a[i], b[i]))
+                    : an != bn ? (an ? -1 : 1) : string.CompareOrdinal(a[i], b[i]);
+                if (result != 0) return result;
+            }
+            return a.Length.CompareTo(b.Length);
         }
     }
 }

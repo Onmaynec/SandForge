@@ -29,7 +29,9 @@ internal static class SandForgeProgram
         UiConfiguration uiConfiguration = UiConfiguration.Load(baseDirectory);
         Text = UiText.FromSetting(uiConfiguration.Language);
 
-        var templateEngine = new TemplateEngine();
+        var trust = new TemplateTrustStore(dataDirectory);
+        var templatePackages = new TemplatePackageService(trust);
+        var templateEngine = new TemplateEngine(templatePackages);
         var compatibility = new CompatibilityService(templateEngine);
         var security = new SecurityPolicyEngine();
         var planner = new SessionPlanner(security, dataDirectory);
@@ -74,6 +76,8 @@ internal static class SandForgeProgram
                 "recover" => await RecoverAsync(recovery, cts.Token),
                 "cleanup" => await CleanupAsync(args, cleanup, cts.Token),
                 "cache" => await CacheAsync(args, cache, cts.Token),
+                "trust" => TrustCommand(args, trust),
+                "template" => TemplateCommand(args, templatePackages),
                 "update" => await UpdateAsync(args, updater, updateSettingsStore, cts.Token),
                 _ => Unknown(args[0])
             };
@@ -99,7 +103,7 @@ internal static class SandForgeProgram
         UpdateSettingsStore settingsStore,
         CancellationToken cancellationToken)
     {
-        if (args.Length > 0 && args[0].Equals("update", StringComparison.OrdinalIgnoreCase)) return null;
+        if (args.Length > 0 && (args[0].Equals("update", StringComparison.OrdinalIgnoreCase) || args[0].Equals("trust", StringComparison.OrdinalIgnoreCase) || args[0].Equals("template", StringComparison.OrdinalIgnoreCase))) return null;
         if (args.Length > 0 && args[0] is "--help" or "-h" or "help" or "--version" or "version") return null;
         UpdateSettings settings = await settingsStore.LoadAsync(cancellationToken);
         if (!settingsStore.IsCheckDue(settings)) return null;
@@ -221,6 +225,7 @@ internal static class SandForgeProgram
 
     private static bool ConfirmPlan(SessionPlan plan, string[] args)
     {
+        Console.Error.WriteLine($"Template trust: {plan.TemplateTrust?.Status.ToString() ?? "Local YAML (no signature)"} {plan.TemplateTrust?.Fingerprint}");
         Console.Error.WriteLine($"{plan.TemplateName}: {RiskText(plan.Security.Risk)}, SHA-256 {plan.TargetSha256}");
         foreach (SecurityFinding finding in plan.Security.Findings)
             Console.Error.WriteLine($"[{finding.Code}] {finding.Message}");
@@ -315,9 +320,85 @@ internal static class SandForgeProgram
         return Unknown("unsupported cache command");
     }
 
+    private static int TrustCommand(string[] args, TemplateTrustStore trust)
+    {
+        if (args.Length == 2 && args[1] == "list")
+        {
+            foreach (TrustedTemplateKey key in trust.List()) Console.WriteLine($"{key.Status} {key.Fingerprint}");
+            return 0;
+        }
+        if (args.Length == 3 && args[1] == "fingerprint")
+        {
+            Console.WriteLine(TemplateTrustStore.Fingerprint(args[2]));
+            return 0;
+        }
+        if (args.Length == 4 && args[1] == "keygen")
+        {
+            string password = ReadKeyPassword("Password (min 12 characters): ");
+            if (password != ReadKeyPassword("Repeat password: ")) throw new InvalidDataException("Пароли не совпадают.");
+            Console.WriteLine(TemplateTrustStore.GenerateKeyPair(args[2], args[3], password));
+            return 0;
+        }
+        if (args.Length == 5 && args[1] == "add" && args[3] == "--fingerprint")
+        {
+            trust.Add(args[2], args[4]);
+            Console.WriteLine("Trusted " + args[4].ToUpperInvariant());
+            return 0;
+        }
+        if (args.Length == 3 && args[1] == "revoke")
+        {
+            trust.Revoke(args[2]);
+            Console.WriteLine("Revoked " + args[2].ToUpperInvariant());
+            return 0;
+        }
+        return Unknown("trust list|fingerprint <public.pem>|keygen <private.pem> <public.pem>|add <public.pem> --fingerprint <sha256>|revoke <sha256>");
+    }
+
+    private static int TemplateCommand(string[] args, TemplatePackageService packages)
+    {
+        if (args.Length == 3 && args[1] == "inspect")
+        {
+            TemplateTrustInfo result = packages.Inspect(args[2]);
+            Console.WriteLine($"{result.Status} {result.Fingerprint} — {result.Message}");
+            return result.Status == TemplateTrustStatus.Modified ? 4 : 0;
+        }
+        if ((args.Length == 5 || (args.Length == 7 && args[5] == "--key")) && args[1] == "pack")
+        {
+            string? key = args.Length == 7 ? args[6] : null;
+            packages.Pack(args[2], args[3], args[4], key, key is null ? null : ReadKeyPassword("Key password: "));
+            Console.WriteLine($"Created {args[4]}");
+            return 0;
+        }
+        return Unknown("template pack <root> <entry.yaml> <output.sftemplate> [--key <private.pem>] | template inspect <package>");
+    }
+
+    private static string ReadKeyPassword(string prompt)
+    {
+        if (Console.IsInputRedirected) throw new InvalidDataException("Ввод пароля ключа требует интерактивного терминала.");
+        Console.Error.Write(prompt);
+        var buffer = new System.Text.StringBuilder();
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter) break;
+            if (key.Key == ConsoleKey.Escape) throw new OperationCanceledException();
+            if (key.Key == ConsoleKey.Backspace) { if (buffer.Length > 0) buffer.Length--; }
+            else if (!char.IsControl(key.KeyChar)) buffer.Append(key.KeyChar);
+        }
+        Console.Error.WriteLine();
+        return buffer.ToString();
+    }
+
     private static async Task<int> UpdateAsync(string[] args, UpdateService updater, UpdateSettingsStore settingsStore, CancellationToken token)
     {
         string action = args.Length > 1 ? args[1].ToLowerInvariant() : "status";
+        if (action == "verify-release")
+        {
+            if (args.Length != 5) return Unknown("update verify-release <archive> <release.json> <bundle.jsonl>");
+            ReleaseMetadata metadata = await new ReleaseVerifier().VerifyAsync(args[2], args[3], args[4], null, token);
+            Console.WriteLine($"OK: signed SandForge {metadata.Version} ({metadata.Commit}), SHA-256 {metadata.Sha256}");
+            return 0;
+        }
         if (action == "verify-package")
         {
             if (args.Length < 3) return Unknown("update verify-package <directory> [--version <version>]");

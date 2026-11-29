@@ -70,6 +70,17 @@ public sealed class SessionStore
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        await ExecuteAsync(connection, transaction, "DELETE FROM SessionTemplateTrust WHERE SessionId=$id", session.Id, cancellationToken);
+        if (session.TemplateTrust is not null)
+        {
+            await using SqliteCommand command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO SessionTemplateTrust(SessionId, TrustJson) VALUES ($id, $trust)";
+            Add(command, "$id", session.Id);
+            Add(command, "$trust", JsonSerializer.Serialize(session.TemplateTrust, JsonOptions));
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         await ExecuteAsync(connection, transaction, "DELETE FROM SessionArtifacts WHERE SessionId=$id", session.Id, cancellationToken);
         foreach (SessionArtifact artifact in session.Artifacts)
         {
@@ -117,7 +128,7 @@ public sealed class SessionStore
         var sessions = new List<SandboxSession>();
         await using (SqliteCommand command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT * FROM Sessions ORDER BY CreatedAt DESC";
+            command.CommandText = "SELECT Sessions.*, SessionTemplateTrust.TrustJson FROM Sessions LEFT JOIN SessionTemplateTrust ON Sessions.Id=SessionTemplateTrust.SessionId ORDER BY CreatedAt DESC";
             await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken)) sessions.Add(ReadSessionRow(reader));
         }
@@ -141,7 +152,7 @@ public sealed class SessionStore
         SandboxSession? session;
         await using (SqliteCommand command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT * FROM Sessions WHERE Id=$id";
+            command.CommandText = "SELECT Sessions.*, SessionTemplateTrust.TrustJson FROM Sessions LEFT JOIN SessionTemplateTrust ON Sessions.Id=SessionTemplateTrust.SessionId WHERE Sessions.Id=$id";
             Add(command, "$id", id);
             await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
             session = await reader.ReadAsync(cancellationToken) ? ReadSessionRow(reader) : null;
@@ -216,7 +227,12 @@ public sealed class SessionStore
                     Error TEXT NULL,
                     PRIMARY KEY(SessionId, CollectorId)
                 );
+                CREATE TABLE IF NOT EXISTS SessionTemplateTrust(
+                    SessionId TEXT PRIMARY KEY REFERENCES Sessions(Id) ON DELETE CASCADE,
+                    TrustJson TEXT NOT NULL
+                );
                 INSERT OR IGNORE INTO MigrationHistory(Version, AppliedAt) VALUES(1, CURRENT_TIMESTAMP);
+                INSERT OR IGNORE INTO MigrationHistory(Version, AppliedAt) VALUES(2, CURRENT_TIMESTAMP);
                 """;
             await command.ExecuteNonQueryAsync(cancellationToken);
             _initialized = true;
@@ -242,6 +258,7 @@ public sealed class SessionStore
     {
         Id = reader.GetString(reader.GetOrdinal("Id")),
         TemplateId = reader.GetString(reader.GetOrdinal("TemplateId")),
+        TemplateTrust = reader.IsDBNull(reader.GetOrdinal("TrustJson")) ? null : JsonSerializer.Deserialize<TemplateTrustInfo>(reader.GetString(reader.GetOrdinal("TrustJson")), JsonOptions),
         CreatedAt = DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("CreatedAt"))),
         StartedAt = ReadDate(reader, "StartedAt"),
         EndedAt = ReadDate(reader, "EndedAt"),

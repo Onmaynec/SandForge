@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0] - 2026-11-29
+
+### Добавлено
+- Подписанные пакеты .sftemplate: ECDSA P-256/SHA-256, manifest всех YAML, fingerprint SPKI, явное доверие и постоянный локальный отзыв.
+- CLI trust/template, безопасное превью, TUI trust и статус подписи в отчётах и SQLite.
+- Release metadata v1 и GitHub Artifact Attestation из main; подпись проверяется до установки отдельно от checksum.
+- Три новых versioned JSON-контракта, проверки изменённых и неподписанных пакетов, отзыв ключей и проверка release metadata.
+
+### Ограничения
+- Для проверки подписи релиза нужен официальный GitHub CLI и доступ к GitHub. См. docs/TRUST.md.
+- Подпись не заменяет security policy; локальные YAML остаются неподписанными.
+- Реальная приёмка Windows Sandbox и внешний security review остаются задачами roadmap.
+
 ## [0.5.1] - 2026-11-29
 
 ### Исправлено

@@ -58,6 +58,24 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
             Syntax = ContractSyntax.Json,
             SchemaFile = "schemas/package-manifest.schema.json",
             FileNames = ["manifest.json"]
+        },
+        new()
+        {
+            Id = "template-package", DisplayName = "Template package manifest", CurrentVersion = 1, SupportedVersions = [1],
+            Syntax = ContractSyntax.Json, SchemaFile = "schemas/template-package.schema.json",
+            FileNames = ["template-manifest.json"]
+        },
+        new()
+        {
+            Id = "template-signature", DisplayName = "Template signature", CurrentVersion = 1, SupportedVersions = [1],
+            Syntax = ContractSyntax.Json, SchemaFile = "schemas/template-signature.schema.json",
+            FileNames = ["signature.json"]
+        },
+        new()
+        {
+            Id = "release-metadata", DisplayName = "Signed release metadata", CurrentVersion = 1, SupportedVersions = [1],
+            Syntax = ContractSyntax.Json, SchemaFile = "schemas/release-metadata.schema.json",
+            FileNames = ["release.json"]
         }
     ];
 
@@ -120,6 +138,9 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         if (root.ValueKind != JsonValueKind.Object) return null;
         if (Has(root, "session") && Has(root, "language")) return FindContract("report");
         if (Has(root, "sessionId") && Has(root, "targetExitCode")) return FindContract("completion-marker");
+        if (Has(root, "entryPoint") && Has(root, "files")) return FindContract("template-package");
+        if (Has(root, "fingerprint") && Has(root, "signatureValue")) return FindContract("template-signature");
+        if (Has(root, "commit") && Has(root, "artifact")) return FindContract("release-metadata");
         if (Has(root, "product") && Has(root, "runtimeIdentifier") && Has(root, "files")) return FindContract("package-manifest");
         if (Has(root, "storage") && Has(root, "security") && Has(root, "updates")) return FindContract("config");
         return byName;
@@ -180,6 +201,24 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
             case "report": ValidateReport(root, version, errors); break;
             case "completion-marker": ValidateCompletionMarker(root, errors); break;
             case "package-manifest": ValidatePackageManifest(root, errors); break;
+            case "template-package":
+                RequireString(root, "product", errors);
+                RequireString(root, "entryPoint", errors);
+                if (!TryGet(root, "files", out JsonElement payload) || payload.ValueKind != JsonValueKind.Array || payload.GetArrayLength() == 0)
+                    errors.Add("files must be a non-empty array.");
+                else foreach (JsonElement entry in payload.EnumerateArray())
+                {
+                    if (entry.ValueKind != JsonValueKind.Object) { errors.Add("File entry must be an object."); continue; }
+                    RequireString(entry, "path", errors); RequireInteger(entry, "size", errors); RequireString(entry, "sha256", errors);
+                }
+                break;
+            case "template-signature":
+                foreach (string property in new[] { "algorithm", "fingerprint", "publicKey", "signatureValue" }) RequireString(root, property, errors);
+                break;
+            case "release-metadata":
+                foreach (string property in new[] { "product", "repository", "version", "commit", "runtimeIdentifier", "artifact", "sha256" }) RequireString(root, property, errors);
+                RequireInteger(root, "size", errors);
+                break;
             default: errors.Add($"No validator is registered for contract {contract.Id}."); break;
         }
         return Result(contract.Id, path, version, errors, warnings);

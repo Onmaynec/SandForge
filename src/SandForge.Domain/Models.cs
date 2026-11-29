@@ -67,6 +67,9 @@ public sealed record CacheSettings
     public IReadOnlyList<string> Types { get; init; } = Array.Empty<string>();
 }
 
+public enum TemplateTrustStatus { Untrusted, Trusted, Unsigned, Modified, Revoked }
+public sealed record TemplateTrustInfo(TemplateTrustStatus Status, string? Fingerprint, string Message);
+
 public sealed record TemplateDefinition
 {
     public int SchemaVersion { get; init; } = 1;
@@ -78,6 +81,7 @@ public sealed record TemplateDefinition
     public IReadOnlyList<string> ArtifactCollectors { get; init; } = ["user-output"];
     public ProvisioningSettings Provisioning { get; init; } = new();
     public CacheSettings Cache { get; init; } = new();
+    public TemplateTrustInfo? Trust { get; init; }
     public IReadOnlyList<string> Sources { get; init; } = Array.Empty<string>();
 }
 
@@ -106,6 +110,7 @@ public sealed record SessionPlan
 {
     public required string SessionId { get; init; }
     public required string TemplateName { get; init; }
+    public TemplateTrustInfo? TemplateTrust { get; init; }
     public required string TargetSourcePath { get; init; }
     public required string TargetFileName { get; init; }
     public required string TargetSha256 { get; init; }
@@ -172,6 +177,8 @@ public sealed record SandboxSession
 {
     public required string Id { get; init; }
     public required string TemplateId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TemplateTrustInfo? TemplateTrust { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? StartedAt { get; init; }
     public DateTimeOffset? EndedAt { get; init; }
@@ -202,5 +209,7 @@ public sealed record UpdateCheckResult(
     bool IsUpdateAvailable,
     string? PackageUrl,
     string? ChecksumUrl,
-    string Message);
+    string Message,
+    string? MetadataUrl = null,
+    string? BundleUrl = null);
 public sealed record UpdateApplyResult(bool Started, string Message, string? ScriptPath);

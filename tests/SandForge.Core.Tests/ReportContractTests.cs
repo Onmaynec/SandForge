@@ -26,7 +26,8 @@ public sealed class ReportContractTests
                 WorkspacePath = "workspace",
                 ConfigurationPath = "sandbox.wsb",
                 TargetFileHash = new string('A', 64),
-                Risk = RiskLevel.Low
+                Risk = RiskLevel.Low,
+                TemplateTrust = new(TemplateTrustStatus.Trusted, new string('A',64), "Verified")
             };
 
             await writer.WriteJsonAsync(session, path, CancellationToken.None);
@@ -36,6 +37,7 @@ public sealed class ReportContractTests
             Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
             Assert.Equal("en", root.GetProperty("language").GetString());
             Assert.Equal("0.5.0-test", root.GetProperty("generatorVersion").GetString());
+            Assert.Equal("trusted", root.GetProperty("session").GetProperty("templateTrust").GetProperty("status").GetString());
             Assert.Equal("completed", root.GetProperty("session").GetProperty("status").GetString());
 
             var service = new CompatibilityService(new TemplateEngine());

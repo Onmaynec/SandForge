@@ -50,6 +50,7 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
         {
             SessionId = id,
             TemplateName = template.Metadata.Name,
+            TemplateTrust = template.Trust,
             TargetSourcePath = fullTargetPath,
             TargetFileName = Path.GetFileName(fullTargetPath),
             TargetSha256 = hash,

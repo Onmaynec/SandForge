@@ -21,6 +21,14 @@ Usage:
   sandforge cleanup [--dry-run] [--older-than 30d] [--orphaned]
   sandforge cache list
   sandforge cache clean [type] [--dry-run]
+  sandforge trust keygen &lt;private.pem&gt; &lt;public.pem&gt;
+  sandforge trust fingerprint &lt;public.pem&gt;
+  sandforge trust add &lt;public.pem&gt; --fingerprint &lt;sha256&gt;
+  sandforge trust list
+  sandforge trust revoke &lt;sha256&gt;
+  sandforge template pack &lt;root&gt; &lt;entry.yaml&gt; &lt;out.sftemplate&gt; [--key &lt;private.pem&gt;]
+  sandforge template inspect &lt;package&gt;
+  sandforge update verify-release &lt;zip&gt; &lt;release.json&gt; &lt;bundle.jsonl&gt;
   sandforge update check
   sandforge update install [--yes]
   sandforge update auto on|off [--apply]
@@ -41,6 +49,7 @@ SchemaVersion 2 templates support extends/includes, provisioning and managed cac
   <data name="Menu_Recovery" xml:space="preserve"><value>Recovery</value></data>
   <data name="Menu_Cleanup" xml:space="preserve"><value>Cleanup</value></data>
   <data name="Menu_Cache" xml:space="preserve"><value>Managed cache</value></data>
+  <data name="Menu_Trust" xml:space="preserve"><value>Template trust</value></data>
   <data name="Menu_Updates" xml:space="preserve"><value>Updates</value></data>
   <data name="Menu_Exit" xml:space="preserve"><value>Exit</value></data>
   <data name="Prompt_TargetPath" xml:space="preserve"><value>Target file path:</value></data>
