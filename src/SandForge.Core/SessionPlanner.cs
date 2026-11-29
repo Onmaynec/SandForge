@@ -11,10 +11,10 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
     {
         string fullTargetPath = Path.GetFullPath(targetPath);
         SafePaths.RejectReparsePoints(fullTargetPath);
-        if (!File.Exists(fullTargetPath)) throw new FileNotFoundException("Целевой файл не найден.", fullTargetPath);
+        if (!File.Exists(fullTargetPath)) throw new FileNotFoundException(DiagnosticText.Get("SF0077"), fullTargetPath);
         string hash = await ComputeSha256Async(fullTargetPath, cancellationToken);
         SecurityEvaluationResult security = await securityPolicyEngine.EvaluateAsync(template, fullTargetPath, cancellationToken);
-        if (security.IsBlocked) throw new InvalidOperationException("Политика безопасности заблокировала план сессии.");
+        if (security.IsBlocked) throw DiagnosticText.SecurityError("SF0078");
 
         var installers = new List<ProvisioningInstallerPlan>();
         for (int i = 0; i < template.Provisioning.Installers.Count; i++)
@@ -22,10 +22,10 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
             InstallerDefinition installer = template.Provisioning.Installers[i];
             string source = Path.GetFullPath(installer.SourcePath);
             SafePaths.RejectReparsePoints(source);
-            if (!File.Exists(source)) throw new FileNotFoundException("Локальный provisioning installer не найден.", source);
+            if (!File.Exists(source)) throw new FileNotFoundException(DiagnosticText.Get("SF0079"), source);
             string actualHash = await ComputeSha256Async(source, cancellationToken);
             if (!string.IsNullOrWhiteSpace(installer.Sha256) && !actualHash.Equals(NormalizeHash(installer.Sha256), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"SHA-256 provisioning installer не совпадает: {Path.GetFileName(source)}.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0080", Path.GetFileName(source)));
             string guestName = $"{i:D2}-{Path.GetFileName(source)}";
             installers.Add(new ProvisioningInstallerPlan
             {
@@ -77,7 +77,7 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
     private static string NormalizeHash(string value)
     {
         string normalized = value.Replace("-", string.Empty, StringComparison.Ordinal).Trim();
-        if (normalized.Length != 64 || normalized.Any(x => !Uri.IsHexDigit(x))) throw new InvalidDataException("SHA-256 должен содержать 64 hex-символа.");
+        if (normalized.Length != 64 || normalized.Any(x => !Uri.IsHexDigit(x))) throw new InvalidDataException(DiagnosticText.Get("SF0081"));
         return normalized.ToUpperInvariant();
     }
 }

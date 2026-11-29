@@ -20,9 +20,12 @@
       "id": "config",
       "currentVersion": 2,
       "supportedVersions": [
+        1,
         2
       ],
-      "deprecatedVersions": [],
+      "deprecatedVersions": [
+        1
+      ],
       "syntax": "json",
       "schema": "config.schema.json"
     },

@@ -26,8 +26,12 @@ internal static class SandForgeProgram
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SandForge");
         Directory.CreateDirectory(dataDirectory);
 
-        UiConfiguration uiConfiguration = UiConfiguration.Load(baseDirectory);
+        UiConfiguration uiConfiguration;
+        try { uiConfiguration = UiConfiguration.Load(baseDirectory); }
+        catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 4; }
         Text = UiText.FromSetting(uiConfiguration.Language);
+        using IDisposable diagnostics = DiagnosticText.Use(Text.LanguageCode);
+        CultureInfo.CurrentUICulture = Text.Culture;
 
         var trust = new TemplateTrustStore(dataDirectory);
         var templatePackages = new TemplatePackageService(trust);
@@ -85,7 +89,7 @@ internal static class SandForgeProgram
         catch (OperationCanceledException) { Console.Error.WriteLine(Text["Error_OperationCancelled"]); return 12; }
         catch (FileNotFoundException e) { Console.Error.WriteLine(e.Message); return 3; }
         catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 4; }
-        catch (InvalidOperationException e) when (e.Message.Contains("безопасност", StringComparison.OrdinalIgnoreCase)) { Console.Error.WriteLine(e.Message); return 7; }
+        catch (InvalidOperationException e) when (object.Equals(e.Data["SandForgeCode"], DiagnosticText.SecurityPolicyCode)) { Console.Error.WriteLine(e.Message); return 7; }
         catch (Exception e) { Console.Error.WriteLine(Text.Format("Error_Generic", e.Message)); return 1; }
     }
 
@@ -103,7 +107,7 @@ internal static class SandForgeProgram
         UpdateSettingsStore settingsStore,
         CancellationToken cancellationToken)
     {
-        if (args.Length > 0 && (args[0].Equals("update", StringComparison.OrdinalIgnoreCase) || args[0].Equals("trust", StringComparison.OrdinalIgnoreCase) || args[0].Equals("template", StringComparison.OrdinalIgnoreCase))) return null;
+        if (args.Length > 0 && (args[0].Equals("update", StringComparison.OrdinalIgnoreCase) || args[0].Equals("trust", StringComparison.OrdinalIgnoreCase) || args[0].Equals("template", StringComparison.OrdinalIgnoreCase) || args[0].Equals("schema", StringComparison.OrdinalIgnoreCase))) return null;
         if (args.Length > 0 && args[0] is "--help" or "-h" or "help" or "--version" or "version") return null;
         UpdateSettings settings = await settingsStore.LoadAsync(cancellationToken);
         if (!settingsStore.IsCheckDue(settings)) return null;
@@ -123,6 +127,7 @@ internal static class SandForgeProgram
             }
             Console.Error.WriteLine($"[Update] {check.Message} sandforge update install");
         }
+        catch (InvalidDataException exception) { Console.Error.WriteLine(DiagnosticText.Get("Update_AutoRejected", exception.Message)); }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
             // Automatic update checks never break the requested command.
@@ -225,12 +230,12 @@ internal static class SandForgeProgram
 
     private static bool ConfirmPlan(SessionPlan plan, string[] args)
     {
-        Console.Error.WriteLine($"Template trust: {plan.TemplateTrust?.Status.ToString() ?? "Local YAML (no signature)"} {plan.TemplateTrust?.Fingerprint}");
+        Console.Error.WriteLine($"{DiagnosticText.Get("Report_Trust")}: {plan.TemplateTrust?.Status.ToString() ?? DiagnosticText.Get("Report_TrustLocal")} {plan.TemplateTrust?.Fingerprint}");
         Console.Error.WriteLine($"{plan.TemplateName}: {RiskText(plan.Security.Risk)}, SHA-256 {plan.TargetSha256}");
         foreach (SecurityFinding finding in plan.Security.Findings)
             Console.Error.WriteLine($"[{finding.Code}] {finding.Message}");
         if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !args.Contains("--allow-risk", StringComparer.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("Политика безопасности: подтвердите ослабление изоляции параметром --allow-risk.");
+            throw DiagnosticText.SecurityError("SF0171");
         return plan.Security.RequiresConfirmation;
     }
 
@@ -334,8 +339,8 @@ internal static class SandForgeProgram
         }
         if (args.Length == 4 && args[1] == "keygen")
         {
-            string password = ReadKeyPassword("Password (min 12 characters): ");
-            if (password != ReadKeyPassword("Repeat password: ")) throw new InvalidDataException("Пароли не совпадают.");
+            string password = ReadKeyPassword(DiagnosticText.Get("Trust_Password"));
+            if (password != ReadKeyPassword(DiagnosticText.Get("Trust_RepeatPassword"))) throw new InvalidDataException(DiagnosticText.Get("SF0172"));
             Console.WriteLine(TemplateTrustStore.GenerateKeyPair(args[2], args[3], password));
             return 0;
         }
@@ -365,8 +370,8 @@ internal static class SandForgeProgram
         if ((args.Length == 5 || (args.Length == 7 && args[5] == "--key")) && args[1] == "pack")
         {
             string? key = args.Length == 7 ? args[6] : null;
-            packages.Pack(args[2], args[3], args[4], key, key is null ? null : ReadKeyPassword("Key password: "));
-            Console.WriteLine($"Created {args[4]}");
+            packages.Pack(args[2], args[3], args[4], key, key is null ? null : ReadKeyPassword(DiagnosticText.Get("Trust_KeyPassword")));
+            Console.WriteLine(DiagnosticText.Get("Trust_Created", args[4]));
             return 0;
         }
         return Unknown("template pack <root> <entry.yaml> <output.sftemplate> [--key <private.pem>] | template inspect <package>");
@@ -374,7 +379,7 @@ internal static class SandForgeProgram
 
     private static string ReadKeyPassword(string prompt)
     {
-        if (Console.IsInputRedirected) throw new InvalidDataException("Ввод пароля ключа требует интерактивного терминала.");
+        if (Console.IsInputRedirected) throw new InvalidDataException(DiagnosticText.Get("SF0173"));
         Console.Error.Write(prompt);
         var buffer = new System.Text.StringBuilder();
         while (true)
@@ -409,11 +414,11 @@ internal static class SandForgeProgram
         UpdateSettings settings = await settingsStore.LoadAsync(token);
         if (action == "status")
         {
-            Console.WriteLine($"Auto check: {settings.AutoCheck}");
-            Console.WriteLine($"Auto apply: {settings.AutoApply}");
-            Console.WriteLine($"Channel: {settings.Channel}");
-            Console.WriteLine($"Interval: {settings.IntervalHours} h");
-            Console.WriteLine($"GitHub repository: {settings.Repository}");
+            Console.WriteLine($"{DiagnosticText.Get("Update_AutoCheck")}: {settings.AutoCheck}");
+            Console.WriteLine($"{DiagnosticText.Get("Update_AutoApply")}: {settings.AutoApply}");
+            Console.WriteLine($"{DiagnosticText.Get("Update_Channel")}: {settings.Channel}");
+            Console.WriteLine($"{DiagnosticText.Get("Update_Interval")}: {settings.IntervalHours} h");
+            Console.WriteLine($"GitHub {DiagnosticText.Get("Update_Repository")}: {settings.Repository}");
             return 0;
         }
         if (action == "check")
@@ -430,7 +435,7 @@ internal static class SandForgeProgram
             if (!check.IsUpdateAvailable) { Console.WriteLine(check.Message); return 0; }
             if (!args.Contains("--yes", StringComparer.OrdinalIgnoreCase))
             {
-                Console.Write($"Install SandForge {check.LatestVersion}? [y/N] ");
+                Console.Write(DiagnosticText.Get("Update_InstallPrompt", check.LatestVersion));
                 string? answer = Console.ReadLine();
                 if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase)) return 0;
             }
@@ -449,7 +454,7 @@ internal static class SandForgeProgram
                 AutoApply = enabled && args.Contains("--apply", StringComparer.OrdinalIgnoreCase)
             };
             await settingsStore.SaveAsync(settings, token);
-            Console.WriteLine($"Auto check: {settings.AutoCheck}; auto apply: {settings.AutoApply}.");
+            Console.WriteLine($"{DiagnosticText.Get("Update_AutoCheck")}: {settings.AutoCheck}; {DiagnosticText.Get("Update_AutoApply")}: {settings.AutoApply}.");
             return 0;
         }
         if (action == "channel")
@@ -458,7 +463,7 @@ internal static class SandForgeProgram
             if (channel is not ("stable" or "preview")) return Unknown("update channel requires stable or preview");
             settings = settings with { Channel = channel };
             await settingsStore.SaveAsync(settings, token);
-            Console.WriteLine($"Update channel: {settings.Channel}.");
+            Console.WriteLine($"{DiagnosticText.Get("Update_Channel")}: {settings.Channel}.");
             return 0;
         }
         return Unknown("unsupported update command");
@@ -498,6 +503,20 @@ internal static class SandForgeProgram
             Console.WriteLine($"{Text["Schema_Deprecated"]}: {(contract.DeprecatedVersions.Count == 0 ? "—" : string.Join(", ", contract.DeprecatedVersions))}");
             Console.WriteLine($"{Text["Schema_Syntax"]}: {contract.Syntax}");
             Console.WriteLine($"{Text["Schema_File"]}: {contract.SchemaFile}");
+            return 0;
+        }
+
+        if (action == "migrate")
+        {
+            string? requestedContract = ReadOption(args, "--contract");
+            string? outputPath = ReadOption(args, "--output");
+            if (args.Length != 7 || string.IsNullOrWhiteSpace(requestedContract) || string.IsNullOrWhiteSpace(outputPath))
+            {
+                Console.Error.WriteLine(DiagnosticText.Get("Migration_Usage"));
+                return 2;
+            }
+            var result = await new ContractMigrationService(compatibility).MigrateAsync(args[2], outputPath, requestedContract, cancellationToken);
+            Console.WriteLine(DiagnosticText.Get("Migration_Done", result.FromVersion, result.ToVersion, result.OutputPath));
             return 0;
         }
 

@@ -40,7 +40,7 @@ public sealed class CompatibilityValidationTests
 
             Assert.False(result.IsValid);
             Assert.Equal("config", result.ContractId);
-            Assert.Contains("ui.language must be ru, en or auto.", result.Errors);
+            Assert.Contains(DiagnosticText.Get("Contract_UiLanguage"), result.Errors);
         }
         finally
         {

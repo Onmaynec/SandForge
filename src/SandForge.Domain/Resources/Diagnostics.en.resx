@@ -1,0 +1,723 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SF0001" xml:space="preserve">
+    <value>Artifact paths conflict.</value>
+  </data>
+  <data name="SF0002" xml:space="preserve">
+    <value>The collectors directory is reserved.</value>
+  </data>
+  <data name="SF0003" xml:space="preserve">
+    <value>The cache is in use by an active session.</value>
+  </data>
+  <data name="SF0004" xml:space="preserve">
+    <value>Unknown cache type: {0}. Allowed: {1}.</value>
+  </data>
+  <data name="SF0005" xml:space="preserve">
+    <value>The session is in use by another process.</value>
+  </data>
+  <data name="SF0006" xml:space="preserve">
+    <value>Session not found.</value>
+  </data>
+  <data name="SF0007" xml:space="preserve">
+    <value>An active session cannot be deleted. For a retained session, verify that Sandbox has stopped and use session delete --confirm-stopped.</value>
+  </data>
+  <data name="SF0008" xml:space="preserve">
+    <value>Too many entries in the package.</value>
+  </data>
+  <data name="SF0009" xml:space="preserve">
+    <value>Duplicate path in the archive.</value>
+  </data>
+  <data name="SF0010" xml:space="preserve">
+    <value>Links in the archive are prohibited.</value>
+  </data>
+  <data name="SF0011" xml:space="preserve">
+    <value>Invalid directory entry.</value>
+  </data>
+  <data name="SF0012" xml:space="preserve">
+    <value>The extraction quota has been exceeded.</value>
+  </data>
+  <data name="SF0013" xml:space="preserve">
+    <value>The archive entry size does not match its declared size.</value>
+  </data>
+  <data name="SF0014" xml:space="preserve">
+    <value>Extracted file size mismatch.</value>
+  </data>
+  <data name="SF0015" xml:space="preserve">
+    <value>The package manifest is missing or exceeds the limit.</value>
+  </data>
+  <data name="SF0016" xml:space="preserve">
+    <value>The manifest is empty.</value>
+  </data>
+  <data name="SF0017" xml:space="preserve">
+    <value>The manifest does not match the version, product or platform.</value>
+  </data>
+  <data name="SF0018" xml:space="preserve">
+    <value>Invalid manifest entry.</value>
+  </data>
+  <data name="SF0019" xml:space="preserve">
+    <value>File size or presence does not match the manifest.</value>
+  </data>
+  <data name="SF0020" xml:space="preserve">
+    <value>The file SHA-256 does not match the manifest.</value>
+  </data>
+  <data name="SF0021" xml:space="preserve">
+    <value>Conflicting file names in the package.</value>
+  </data>
+  <data name="SF0022" xml:space="preserve">
+    <value>The package contains undeclared files or is missing sandforge.exe.</value>
+  </data>
+  <data name="SF0023" xml:space="preserve">
+    <value>Duplicate manifest property.</value>
+  </data>
+  <data name="SF0024" xml:space="preserve">
+    <value>Unsafe path in the package.</value>
+  </data>
+  <data name="SF0025" xml:space="preserve">
+    <value>To verify the signature, install the official GitHub CLI in Program Files/GitHub CLI and run gh auth login.</value>
+  </data>
+  <data name="SF0026" xml:space="preserve">
+    <value>Could not start attestation verification.</value>
+  </data>
+  <data name="SF0027" xml:space="preserve">
+    <value>The official release workflow GitHub attestation could not be verified. Check GitHub CLI, authentication and the bundle.</value>
+  </data>
+  <data name="SF0028" xml:space="preserve">
+    <value>Release signature verification timed out.</value>
+  </data>
+  <data name="SF0029" xml:space="preserve">
+    <value>Invalid release metadata or attestation bundle size.</value>
+  </data>
+  <data name="SF0030" xml:space="preserve">
+    <value>Release metadata is too large.</value>
+  </data>
+  <data name="SF0031" xml:space="preserve">
+    <value>Release metadata is missing.</value>
+  </data>
+  <data name="SF0032" xml:space="preserve">
+    <value>Invalid release metadata.</value>
+  </data>
+  <data name="SF0033" xml:space="preserve">
+    <value>The attestation bundle is too large.</value>
+  </data>
+  <data name="SF0034" xml:space="preserve">
+    <value>The archive does not match the signed release metadata.</value>
+  </data>
+  <data name="SF0035" xml:space="preserve">
+    <value>The path is outside the allowed directory.</value>
+  </data>
+  <data name="SF0036" xml:space="preserve">
+    <value>The workspace does not match the session identifier.</value>
+  </data>
+  <data name="SF0037" xml:space="preserve">
+    <value>Symbolic links and reparse points are prohibited.</value>
+  </data>
+  <data name="SF0038" xml:space="preserve">
+    <value>The total workspace quota has been exceeded.</value>
+  </data>
+  <data name="SF0039" xml:space="preserve">
+    <value>Invalid session identifier.</value>
+  </data>
+  <data name="SF0040" xml:space="preserve">
+    <value>Sandbox network access is enabled.</value>
+  </data>
+  <data name="SF0041" xml:space="preserve">
+    <value>Clipboard redirection is enabled.</value>
+  </data>
+  <data name="SF0042" xml:space="preserve">
+    <value>Protected client is disabled.</value>
+  </data>
+  <data name="SF0043" xml:space="preserve">
+    <value>Timeout must be positive.</value>
+  </data>
+  <data name="SF0044" xml:space="preserve">
+    <value>The session timeout exceeds two hours.</value>
+  </data>
+  <data name="SF0045" xml:space="preserve">
+    <value>Package provisioning requires Sandbox network access.</value>
+  </data>
+  <data name="SF0046" xml:space="preserve">
+    <value>Unsupported package provisioning source: {0}.</value>
+  </data>
+  <data name="SF0047" xml:space="preserve">
+    <value>Package {0} is not pinned to a version.</value>
+  </data>
+  <data name="SF0048" xml:space="preserve">
+    <value>The local installer SHA-256 will be calculated automatically before launch.</value>
+  </data>
+  <data name="SF0049" xml:space="preserve">
+    <value>A separate managed cache writable by the guest is enabled.</value>
+  </data>
+  <data name="SF0050" xml:space="preserve">
+    <value>Unknown cache type: {0}.</value>
+  </data>
+  <data name="SF0051" xml:space="preserve">
+    <value>Mounting a symbolic link is prohibited.</value>
+  </data>
+  <data name="SF0052" xml:space="preserve">
+    <value>Invalid or overlapping guest mount path.</value>
+  </data>
+  <data name="SF0053" xml:space="preserve">
+    <value>Overlapping host mounts are prohibited.</value>
+  </data>
+  <data name="SF0054" xml:space="preserve">
+    <value>The mount mode is not supported by the backend.</value>
+  </data>
+  <data name="SF0055" xml:space="preserve">
+    <value>Host folder is visible to the guest: {0}</value>
+  </data>
+  <data name="SF0056" xml:space="preserve">
+    <value>Host folder is mounted writable: {0}</value>
+  </data>
+  <data name="SF0057" xml:space="preserve">
+    <value>A sensitive writable path was blocked: {0}</value>
+  </data>
+  <data name="SF0058" xml:space="preserve">
+    <value>The target file has no extension.</value>
+  </data>
+  <data name="SF0059" xml:space="preserve">
+    <value>Security policy: explicit plan confirmation is required (--allow-risk).</value>
+  </data>
+  <data name="SF0060" xml:space="preserve">
+    <value>Template signature trust has been revoked or not confirmed.</value>
+  </data>
+  <data name="SF0061" xml:space="preserve">
+    <value>The session is already in use by another process.</value>
+  </data>
+  <data name="SF0062" xml:space="preserve">
+    <value>The plan has already been executed.</value>
+  </data>
+  <data name="SF0063" xml:space="preserve">
+    <value>The managed cache is in use by another session.</value>
+  </data>
+  <data name="SF0064" xml:space="preserve">
+    <value>The mount directory does not exist.</value>
+  </data>
+  <data name="SF0065" xml:space="preserve">
+    <value>The mount overlaps the SandForge data directory.</value>
+  </data>
+  <data name="SF0066" xml:space="preserve">
+    <value>The workspace already exists.</value>
+  </data>
+  <data name="SF0067" xml:space="preserve">
+    <value>Timeout; the Sandbox client stopped and the workspace was retained for inspection.</value>
+  </data>
+  <data name="SF0068" xml:space="preserve">
+    <value>Timeout; Sandbox shutdown was not confirmed and the workspace was retained.</value>
+  </data>
+  <data name="SF0069" xml:space="preserve">
+    <value>The target process exited with code {0}.</value>
+  </data>
+  <data name="SF0070" xml:space="preserve">
+    <value>Results are partial: collector failure or quota exceeded.</value>
+  </data>
+  <data name="SF0071" xml:space="preserve">
+    <value>The session was cancelled and the client stopped.</value>
+  </data>
+  <data name="SF0072" xml:space="preserve">
+    <value>The session was cancelled; shutdown was not confirmed.</value>
+  </data>
+  <data name="SF0073" xml:space="preserve">
+    <value> Shutdown was not confirmed.</value>
+  </data>
+  <data name="SF0074" xml:space="preserve">
+    <value>The completion marker exceeds the limit.</value>
+  </data>
+  <data name="SF0075" xml:space="preserve">
+    <value>The completion marker is empty.</value>
+  </data>
+  <data name="SF0076" xml:space="preserve">
+    <value>The completion marker failed validation.</value>
+  </data>
+  <data name="SF0077" xml:space="preserve">
+    <value>Target file not found.</value>
+  </data>
+  <data name="SF0078" xml:space="preserve">
+    <value>Security policy blocked the session plan.</value>
+  </data>
+  <data name="SF0079" xml:space="preserve">
+    <value>Local provisioning installer not found.</value>
+  </data>
+  <data name="SF0080" xml:space="preserve">
+    <value>Provisioning installer SHA-256 mismatch: {0}.</value>
+  </data>
+  <data name="SF0081" xml:space="preserve">
+    <value>SHA-256 must contain 64 hexadecimal characters.</value>
+  </data>
+  <data name="SF0082" xml:space="preserve">
+    <value>Windows Sandbox process not found and completion marker missing.</value>
+  </data>
+  <data name="SF0083" xml:space="preserve">
+    <value>Partial results recovered; exit code {0}.</value>
+  </data>
+  <data name="SF0084" xml:space="preserve">
+    <value>Recovery error: {0}</value>
+  </data>
+  <data name="SF0085" xml:space="preserve">
+    <value>Template file not found.</value>
+  </data>
+  <data name="SF0086" xml:space="preserve">
+    <value>The trust store is not configured.</value>
+  </data>
+  <data name="SF0087" xml:space="preserve">
+    <value>Detected an extends/includes cycle: {0}.</value>
+  </data>
+  <data name="SF0088" xml:space="preserve">
+    <value>Each mount requires source and destination.</value>
+  </data>
+  <data name="SF0089" xml:space="preserve">
+    <value>A provisioning package requires id.</value>
+  </data>
+  <data name="SF0090" xml:space="preserve">
+    <value>A provisioning installer requires path.</value>
+  </data>
+  <data name="SF0091" xml:space="preserve">
+    <value>Unsupported template schema version: {0}.</value>
+  </data>
+  <data name="SF0092" xml:space="preserve">
+    <value>sandbox.memoryMb must be at least 1024.</value>
+  </data>
+  <data name="SF0093" xml:space="preserve">
+    <value>session.timeout must be positive.</value>
+  </data>
+  <data name="SF0094" xml:space="preserve">
+    <value>cache.maximumSizeMb must be between 64 and 32768.</value>
+  </data>
+  <data name="SF0095" xml:space="preserve">
+    <value>Empty extends/includes reference.</value>
+  </data>
+  <data name="SF0096" xml:space="preserve">
+    <value>extends/includes cannot leave the template root.</value>
+  </data>
+  <data name="SF0097" xml:space="preserve">
+    <value>Referenced template file not found.</value>
+  </data>
+  <data name="SF0098" xml:space="preserve">
+    <value>Invalid value of {0}: {1}.</value>
+  </data>
+  <data name="SF0099" xml:space="preserve">
+    <value>{0} must be an integer.</value>
+  </data>
+  <data name="SF0100" xml:space="preserve">
+    <value>{0} must be true or false.</value>
+  </data>
+  <data name="SF0101" xml:space="preserve">
+    <value>Invalid duration: {0}.</value>
+  </data>
+  <data name="SF0102" xml:space="preserve">
+    <value>The output .sftemplate must be outside the template root.</value>
+  </data>
+  <data name="SF0103" xml:space="preserve">
+    <value>The template package quota has been exceeded.</value>
+  </data>
+  <data name="SF0104" xml:space="preserve">
+    <value>The entry point is missing or file names conflict.</value>
+  </data>
+  <data name="SF0105" xml:space="preserve">
+    <value>The key password is required.</value>
+  </data>
+  <data name="SF0106" xml:space="preserve">
+    <value>Template package rejected: {0}. {1}</value>
+  </data>
+  <data name="SF0107" xml:space="preserve">
+    <value>Local provisioning installers are not supported in signed packages.</value>
+  </data>
+  <data name="SF0108" xml:space="preserve">
+    <value>Template package rejected: </value>
+  </data>
+  <data name="SF0109" xml:space="preserve">
+    <value>The template package is too large.</value>
+  </data>
+  <data name="SF0110" xml:space="preserve">
+    <value>Invalid template manifest.</value>
+  </data>
+  <data name="SF0111" xml:space="preserve">
+    <value>Empty manifest entry.</value>
+  </data>
+  <data name="SF0112" xml:space="preserve">
+    <value>Invalid template manifest entry.</value>
+  </data>
+  <data name="SF0113" xml:space="preserve">
+    <value>A template file was modified.</value>
+  </data>
+  <data name="SF0114" xml:space="preserve">
+    <value>The entry point is not declared.</value>
+  </data>
+  <data name="SF0115" xml:space="preserve">
+    <value>The package contains undeclared files.</value>
+  </data>
+  <data name="SF0116" xml:space="preserve">
+    <value>The signature is missing.</value>
+  </data>
+  <data name="SF0117" xml:space="preserve">
+    <value>Unsupported signature.</value>
+  </data>
+  <data name="SF0118" xml:space="preserve">
+    <value>The template signature is invalid.</value>
+  </data>
+  <data name="SF0119" xml:space="preserve">
+    <value>Signature integrity is verified; trust is determined by the local trust store.</value>
+  </data>
+  <data name="SF0120" xml:space="preserve">
+    <value>Empty JSON.</value>
+  </data>
+  <data name="SF0121" xml:space="preserve">
+    <value>A template package may contain YAML only.</value>
+  </data>
+  <data name="SF0122" xml:space="preserve">
+    <value>Package JSON is missing or too large.</value>
+  </data>
+  <data name="SF0123" xml:space="preserve">
+    <value>Only ECDSA P-256 keys are supported.</value>
+  </data>
+  <data name="SF0124" xml:space="preserve">
+    <value>The key password must contain at least 12 characters.</value>
+  </data>
+  <data name="SF0125" xml:space="preserve">
+    <value>The key file already exists.</value>
+  </data>
+  <data name="SF0126" xml:space="preserve">
+    <value>The public key fingerprint does not match.</value>
+  </data>
+  <data name="SF0127" xml:space="preserve">
+    <value>A revoked key cannot become trusted. Create a new key.</value>
+  </data>
+  <data name="SF0128" xml:space="preserve">
+    <value>The key store is too large.</value>
+  </data>
+  <data name="SF0129" xml:space="preserve">
+    <value>The key store is corrupted.</value>
+  </data>
+  <data name="SF0130" xml:space="preserve">
+    <value>The fingerprint must contain 64 hexadecimal characters.</value>
+  </data>
+  <data name="SF0131" xml:space="preserve">
+    <value>The update channel must be stable or preview.</value>
+  </data>
+  <data name="SF0132" xml:space="preserve">
+    <value>The update check interval must be between 1 and 720 hours.</value>
+  </data>
+  <data name="SF0133" xml:space="preserve">
+    <value>The update repository must have the owner/name format.</value>
+  </data>
+  <data name="SF0134" xml:space="preserve">
+    <value>Updates are allowed only from the official Onmaynec/SandForge repository.</value>
+  </data>
+  <data name="SF0135" xml:space="preserve">
+    <value>GitHub returned HTTP {0}.</value>
+  </data>
+  <data name="SF0136" xml:space="preserve">
+    <value>No suitable GitHub Releases were found.</value>
+  </data>
+  <data name="SF0137" xml:space="preserve">
+    <value>Version {0} is available.</value>
+  </data>
+  <data name="SF0138" xml:space="preserve">
+    <value>The installed version {0} is up to date.</value>
+  </data>
+  <data name="SF0139" xml:space="preserve">
+    <value>Release {0} is missing the package, SHA-256, release metadata or attestation bundle.</value>
+  </data>
+  <data name="SF0140" xml:space="preserve">
+    <value>Package auto-update is supported only on Windows.</value>
+  </data>
+  <data name="SF0141" xml:space="preserve">
+    <value>No update has been prepared.</value>
+  </data>
+  <data name="SF0142" xml:space="preserve">
+    <value>The update install command is available only in the published win-x64 build.</value>
+  </data>
+  <data name="SF0143" xml:space="preserve">
+    <value>Invalid update version.</value>
+  </data>
+  <data name="SF0144" xml:space="preserve">
+    <value>An update is already running or requires recovery.</value>
+  </data>
+  <data name="SF0145" xml:space="preserve">
+    <value>The SHA-256 file is too large.</value>
+  </data>
+  <data name="SF0146" xml:space="preserve">
+    <value>Update SHA-256 mismatch. Expected {0}, received {1}.</value>
+  </data>
+  <data name="SF0147" xml:space="preserve">
+    <value>The update package does not contain sandforge.exe.</value>
+  </data>
+  <data name="SF0148" xml:space="preserve">
+    <value>Could not start the update process.</value>
+  </data>
+  <data name="SF0149" xml:space="preserve">
+    <value>Update to {0} is prepared and will be applied after SandForge exits.</value>
+  </data>
+  <data name="SF0150" xml:space="preserve">
+    <value>The package is too large.</value>
+  </data>
+  <data name="SF0151" xml:space="preserve">
+    <value>The release SHA-256 file has an invalid format.</value>
+  </data>
+  <data name="SF0152" xml:space="preserve">
+    <value>The URL does not match the official release asset.</value>
+  </data>
+  <data name="SF0153" xml:space="preserve">
+    <value>The update URL must use HTTPS.</value>
+  </data>
+  <data name="SF0154" xml:space="preserve">
+    <value>The update URL points to an untrusted host.</value>
+  </data>
+  <data name="SF0155" xml:space="preserve">
+    <value>The session workspace already exists.</value>
+  </data>
+  <data name="SF0156" xml:space="preserve">
+    <value>The session input file quota has been exceeded.</value>
+  </data>
+  <data name="SF0157" xml:space="preserve">
+    <value>The input file contents changed after plan approval.</value>
+  </data>
+  <data name="SF0158" xml:space="preserve">
+    <value>The copied target file is missing.</value>
+  </data>
+  <data name="SF0159" xml:space="preserve">
+    <value>SandForge requires Windows 10 or Windows 11.</value>
+  </data>
+  <data name="SF0160" xml:space="preserve">
+    <value>64-bit Windows is required.</value>
+  </data>
+  <data name="SF0161" xml:space="preserve">
+    <value>Windows Sandbox is available.</value>
+  </data>
+  <data name="SF0162" xml:space="preserve">
+    <value>DISM was not found; Windows Sandbox availability could not be checked.</value>
+  </data>
+  <data name="SF0163" xml:space="preserve">
+    <value>Could not start DISM.</value>
+  </data>
+  <data name="SF0164" xml:space="preserve">
+    <value>The Windows Sandbox feature is enabled.</value>
+  </data>
+  <data name="SF0165" xml:space="preserve">
+    <value>The Windows Sandbox feature is disabled or unsupported.</value>
+  </data>
+  <data name="SF0166" xml:space="preserve">
+    <value>Sandbox configuration file not found.</value>
+  </data>
+  <data name="SF0167" xml:space="preserve">
+    <value>Windows did not launch the .wsb configuration.</value>
+  </data>
+  <data name="SF0168" xml:space="preserve">
+    <value>Sandbox started, but process ownership was not confirmed.</value>
+  </data>
+  <data name="SF0169" xml:space="preserve">
+    <value>Could not register the Sandbox process.</value>
+  </data>
+  <data name="SF0170" xml:space="preserve">
+    <value>Windows Sandbox started.</value>
+  </data>
+  <data name="SF0171" xml:space="preserve">
+    <value>Security policy: confirm weakened isolation with the --allow-risk option.</value>
+  </data>
+  <data name="SF0172" xml:space="preserve">
+    <value>Passwords do not match.</value>
+  </data>
+  <data name="SF0173" xml:space="preserve">
+    <value>Key password entry requires an interactive terminal.</value>
+  </data>
+  <data name="Guest_WingetMissing" xml:space="preserve">
+    <value>winget.exe not found</value>
+  </data>
+  <data name="Guest_InstallerMissing" xml:space="preserve">
+    <value>Installer file not found</value>
+  </data>
+  <data name="Guest_HashMismatch" xml:space="preserve">
+    <value>SHA-256 mismatch</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>Timeout: {0}s</value>
+  </data>
+  <data name="Update_SelfCheck" xml:space="preserve">
+    <value>The new version failed the version self-check.</value>
+  </data>
+  <data name="Trust_Preview" xml:space="preserve">
+    <value>Entry: {0}; YAML preview (escaped): {1}</value>
+  </data>
+  <data name="Trust_Truncated" xml:space="preserve">
+    <value> (truncated)</value>
+  </data>
+  <data name="Contract_FileMissing" xml:space="preserve">
+    <value>File not found: {0}</value>
+  </data>
+  <data name="Contract_NotDetected" xml:space="preserve">
+    <value>The contract could not be detected. Use --contract &lt;id&gt;.</value>
+  </data>
+  <data name="Contract_Unknown" xml:space="preserve">
+    <value>Unknown contract: {0}.</value>
+  </data>
+  <data name="Contract_DeprecatedTemplate" xml:space="preserve">
+    <value>Schema version {0} is deprecated; use version {1}.</value>
+  </data>
+  <data name="Contract_Root" xml:space="preserve">
+    <value>The document root must be a JSON object.</value>
+  </data>
+  <data name="Contract_VersionRequired" xml:space="preserve">
+    <value>schemaVersion is required.</value>
+  </data>
+  <data name="Contract_Unsupported" xml:space="preserve">
+    <value>Unsupported {0} schema version {1}; supported: {2}.</value>
+  </data>
+  <data name="Contract_Deprecated" xml:space="preserve">
+    <value>Schema version {0} is deprecated; use version {1}.</value>
+  </data>
+  <data name="Contract_FilesRequired" xml:space="preserve">
+    <value>files must be a non-empty array.</value>
+  </data>
+  <data name="Contract_FileObject" xml:space="preserve">
+    <value>File entry must be an object.</value>
+  </data>
+  <data name="Contract_NoValidator" xml:space="preserve">
+    <value>No validator is registered for contract {0}.</value>
+  </data>
+  <data name="Contract_UiLanguage" xml:space="preserve">
+    <value>ui.language must be ru, en or auto.</value>
+  </data>
+  <data name="Contract_ReportLanguage" xml:space="preserve">
+    <value>language must be ru or en.</value>
+  </data>
+  <data name="Contract_FilesArray" xml:space="preserve">
+    <value>files must be an array.</value>
+  </data>
+  <data name="Contract_IndexedFile" xml:space="preserve">
+    <value>files[{0}] must be an object.</value>
+  </data>
+  <data name="Contract_RelativePath" xml:space="preserve">
+    <value>files[{0}].path must be relative and must not contain '..'.</value>
+  </data>
+  <data name="Contract_Hash" xml:space="preserve">
+    <value>files[{0}].sha256 must contain 64 hexadecimal characters.</value>
+  </data>
+  <data name="Contract_Object" xml:space="preserve">
+    <value>{0}{1} must be an object.</value>
+  </data>
+  <data name="Contract_String" xml:space="preserve">
+    <value>{0}{1} must be a non-empty string.</value>
+  </data>
+  <data name="Contract_Integer" xml:space="preserve">
+    <value>{0}{1} must be an integer.</value>
+  </data>
+  <data name="Migration_Usage" xml:space="preserve">
+    <value>Usage: sandforge schema migrate &lt;source&gt; --contract template|config|report --output &lt;new-file&gt;</value>
+  </data>
+  <data name="Migration_Unsupported" xml:space="preserve">
+    <value>Migration is unavailable for contract {0}.</value>
+  </data>
+  <data name="Migration_Source" xml:space="preserve">
+    <value>The source document failed validation: {0}</value>
+  </data>
+  <data name="Migration_Destination" xml:space="preserve">
+    <value>The migrated document failed validation: {0}</value>
+  </data>
+  <data name="Migration_Version" xml:space="preserve">
+    <value>Only migration from a deprecated version is supported; detected {0}.</value>
+  </data>
+  <data name="Migration_OutputExists" xml:space="preserve">
+    <value>The output file already exists. The source was not modified.</value>
+  </data>
+  <data name="Migration_MaxBytes" xml:space="preserve">
+    <value>The document exceeds the 16 MiB migration limit.</value>
+  </data>
+  <data name="Migration_YamlLocation" xml:space="preserve">
+    <value>Save the migrated YAML in the same directory to preserve extends/includes.</value>
+  </data>
+  <data name="Migration_YamlVersion" xml:space="preserve">
+    <value>Ambiguous schemaVersion declaration in YAML.</value>
+  </data>
+  <data name="Migration_LegacyReport" xml:space="preserve">
+    <value>Invalid historical report.</value>
+  </data>
+  <data name="Migration_ConfigVersion" xml:space="preserve">
+    <value>Unsupported configuration version. Use schema migrate for the deprecated format.</value>
+  </data>
+  <data name="Migration_Done" xml:space="preserve">
+    <value>Migration completed: {0} → {1}; output: {2}. The source was preserved.</value>
+  </data>
+  <data name="Db_History" xml:space="preserve">
+    <value>Unsupported or non-sequential SQLite migration history. Do not open this database with an older SandForge version.</value>
+  </data>
+  <data name="Db_Unknown" xml:space="preserve">
+    <value>The database has unknown tables without migration history.</value>
+  </data>
+  <data name="Db_LegacyLarge" xml:space="preserve">
+    <value>The legacy session index exceeds the 64 MiB limit.</value>
+  </data>
+  <data name="Db_LegacyInvalid" xml:space="preserve">
+    <value>The legacy session index is invalid or contains duplicate session identifiers. The source was preserved.</value>
+  </data>
+  <data name="Db_LegacyChanged" xml:space="preserve">
+    <value>The legacy index changed after import. Preserve both sources; reimport is blocked.</value>
+  </data>
+  <data name="Db_ForeignKeys" xml:space="preserve">
+    <value>SQLite foreign key check failed.</value>
+  </data>
+  <data name="Report_Trust" xml:space="preserve">
+    <value>Template trust</value>
+  </data>
+  <data name="Report_TrustLocal" xml:space="preserve">
+    <value>Local/legacy (no signature)</value>
+  </data>
+  <data name="Trust_Fingerprint" xml:space="preserve">
+    <value>Fingerprint</value>
+  </data>
+  <data name="Trust_InspectPrompt" xml:space="preserve">
+    <value>Inspect .sftemplate (empty to return; trust add/revoke in CLI):</value>
+  </data>
+  <data name="Trust_KeyPassword" xml:space="preserve">
+    <value>Key password: </value>
+  </data>
+  <data name="Trust_Password" xml:space="preserve">
+    <value>Password (min 12 characters): </value>
+  </data>
+  <data name="Trust_RepeatPassword" xml:space="preserve">
+    <value>Repeat password: </value>
+  </data>
+  <data name="Trust_Created" xml:space="preserve">
+    <value>Created {0}</value>
+  </data>
+  <data name="Update_AutoCheck" xml:space="preserve">
+    <value>Auto check</value>
+  </data>
+  <data name="Update_AutoApply" xml:space="preserve">
+    <value>Auto apply</value>
+  </data>
+  <data name="Update_Channel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="Update_Repository" xml:space="preserve">
+    <value>Repository</value>
+  </data>
+  <data name="Update_Interval" xml:space="preserve">
+    <value>Interval</value>
+  </data>
+  <data name="Update_InstallPrompt" xml:space="preserve">
+    <value>Install SandForge {0}? [y/N] </value>
+  </data>
+  <data name="Update_AutoRejected" xml:space="preserve">
+    <value>Automatic update rejected: {0}</value>
+  </data>
+  <data name="Guest_CollectorFailure" xml:space="preserve">
+    <value>Collector error: {0}</value>
+  </data>
+  <data name="Guest_ProcessFailure" xml:space="preserve">
+    <value>Process error: {0}</value>
+  </data>
+  <data name="Guest_BootstrapFailure" xml:space="preserve">
+    <value>Bootstrap error: {0}</value>
+  </data>
+</root>

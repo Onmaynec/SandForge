@@ -24,7 +24,7 @@ public sealed class TemplateTrustStore
     public static string Fingerprint(ECDsa key)
     {
         if (key.ExportParameters(false).Curve.Oid.Value != "1.2.840.10045.3.1.7")
-            throw new InvalidDataException("Поддерживаются только ключи ECDSA P-256.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0123"));
         return Convert.ToHexString(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));
     }
 
@@ -37,10 +37,10 @@ public sealed class TemplateTrustStore
 
     public static string GenerateKeyPair(string privatePath, string publicPath, string password)
     {
-        if (password.Length < 12) throw new InvalidDataException("Пароль ключа должен содержать минимум 12 символов.");
+        if (password.Length < 12) throw new InvalidDataException(DiagnosticText.Get("SF0124"));
         SafePaths.RejectReparsePoints(privatePath);
         SafePaths.RejectReparsePoints(publicPath);
-        if (File.Exists(privatePath) || File.Exists(publicPath)) throw new IOException("Файл ключа уже существует.");
+        if (File.Exists(privatePath) || File.Exists(publicPath)) throw new IOException(DiagnosticText.Get("SF0125"));
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         string encrypted = key.ExportEncryptedPkcs8PrivateKeyPem(password,
             new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 600000));
@@ -66,7 +66,7 @@ public sealed class TemplateTrustStore
     public void Add(string publicKeyPath, string expectedFingerprint)
     {
         string fingerprint = Fingerprint(publicKeyPath);
-        if (fingerprint != Normalize(expectedFingerprint)) throw new InvalidDataException("Отпечаток публичного ключа не совпадает.");
+        if (fingerprint != Normalize(expectedFingerprint)) throw new InvalidDataException(DiagnosticText.Get("SF0126"));
         Change(fingerprint, TemplateTrustStatus.Trusted);
     }
 
@@ -77,7 +77,7 @@ public sealed class TemplateTrustStore
         using var lease = Acquire();
         List<TrustedTemplateKey> keys = Read();
         if (status == TemplateTrustStatus.Trusted && keys.Any(x => x.Fingerprint == fingerprint && x.Status == TemplateTrustStatus.Revoked))
-            throw new InvalidDataException("Отозванный ключ не может стать доверенным. Создайте новый ключ.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0127"));
         keys.RemoveAll(x => x.Fingerprint == fingerprint);
         keys.Add(new(fingerprint, status));
         string path = Path.Combine(_root, "keys.json");
@@ -105,19 +105,19 @@ public sealed class TemplateTrustStore
         string path = Path.Combine(_root, "keys.json");
         SafePaths.RejectReparsePoints(path);
         if (!File.Exists(path)) return [];
-        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("Хранилище ключей слишком большое.");
+        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException(DiagnosticText.Get("SF0128"));
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         PackageVerifier.RejectDuplicateProperties(doc.RootElement);
-        var keys = doc.RootElement.Deserialize<List<TrustedTemplateKey>>(Json) ?? throw new InvalidDataException("Повреждено хранилище ключей.");
+        var keys = doc.RootElement.Deserialize<List<TrustedTemplateKey>>(Json) ?? throw new InvalidDataException(DiagnosticText.Get("SF0129"));
         if (keys.Any(x => x is null || x.Fingerprint != Normalize(x.Fingerprint) || x.Status is not (TemplateTrustStatus.Trusted or TemplateTrustStatus.Revoked)) ||
             keys.Select(x => x.Fingerprint).Distinct().Count() != keys.Count)
-            throw new InvalidDataException("Повреждено хранилище ключей.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0129"));
         return keys;
     }
 
     internal static string Normalize(string value)
     {
-        if (value is null || value.Length != 64 || value.Any(c => !Uri.IsHexDigit(c))) throw new InvalidDataException("Отпечаток должен содержать 64 hex-символа.");
+        if (value is null || value.Length != 64 || value.Any(c => !Uri.IsHexDigit(c))) throw new InvalidDataException(DiagnosticText.Get("SF0130"));
         return value.ToUpperInvariant();
     }
 }

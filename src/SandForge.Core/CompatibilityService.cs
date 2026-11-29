@@ -23,7 +23,8 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
             Id = "config",
             DisplayName = "SandForge configuration",
             CurrentVersion = 2,
-            SupportedVersions = [2],
+            SupportedVersions = [1, 2],
+            DeprecatedVersions = [1],
             Syntax = ContractSyntax.Json,
             SchemaFile = "schemas/config.schema.json",
             FileNames = ["sandforge.json"]
@@ -93,29 +94,30 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         string fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath))
         {
-            return Invalid(requestedContract ?? "unknown", fullPath, null, $"File not found: {fullPath}");
+            return Invalid(requestedContract ?? "unknown", fullPath, null, DiagnosticText.Get("Contract_FileMissing", fullPath));
         }
 
-        ContractDescriptor? contract = string.IsNullOrWhiteSpace(requestedContract)
+        ContractDescriptor? contract = null;
+        try
+        {
+        contract = string.IsNullOrWhiteSpace(requestedContract)
             ? await DetectContractAsync(fullPath, cancellationToken)
             : FindContract(requestedContract);
         if (contract is null)
         {
             return Invalid(requestedContract ?? "unknown", fullPath, null,
                 string.IsNullOrWhiteSpace(requestedContract)
-                    ? "The contract could not be detected. Use --contract <id>."
-                    : $"Unknown contract: {requestedContract}.");
+                    ? DiagnosticText.Get("Contract_NotDetected")
+                    : DiagnosticText.Get("Contract_Unknown", requestedContract));
         }
 
-        try
-        {
             return contract.Syntax == ContractSyntax.Yaml
                 ? await ValidateTemplateAsync(fullPath, contract, cancellationToken)
                 : await ValidateJsonAsync(fullPath, contract, cancellationToken);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
         {
-            return Invalid(contract.Id, fullPath, null, exception.Message);
+            return Invalid(contract?.Id ?? requestedContract ?? "unknown", fullPath, null, exception.Message);
         }
     }
 
@@ -136,13 +138,13 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         JsonElement root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return null;
-        if (Has(root, "session") && Has(root, "language")) return FindContract("report");
+        if ((Has(root, "session") && Has(root, "language")) || IsRawLegacyReport(root)) return FindContract("report");
         if (Has(root, "sessionId") && Has(root, "targetExitCode")) return FindContract("completion-marker");
         if (Has(root, "entryPoint") && Has(root, "files")) return FindContract("template-package");
         if (Has(root, "fingerprint") && Has(root, "signatureValue")) return FindContract("template-signature");
         if (Has(root, "commit") && Has(root, "artifact")) return FindContract("release-metadata");
         if (Has(root, "product") && Has(root, "runtimeIdentifier") && Has(root, "files")) return FindContract("package-manifest");
-        if (Has(root, "storage") && Has(root, "security") && Has(root, "updates")) return FindContract("config");
+        if (Has(root, "storage") && Has(root, "security") && Has(root, "ui")) return FindContract("config");
         return byName;
     }
 
@@ -154,7 +156,7 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         TemplateDefinition template = await templateEngine.LoadAsync(path, cancellationToken);
         var warnings = new List<string>();
         if (contract.DeprecatedVersions.Contains(template.SchemaVersion))
-            warnings.Add($"Schema version {template.SchemaVersion} is deprecated; use version {contract.CurrentVersion}.");
+            warnings.Add(DiagnosticText.Get("Contract_DeprecatedTemplate", template.SchemaVersion, contract.CurrentVersion));
         return new ContractValidationResult
         {
             ContractId = contract.Id,
@@ -177,27 +179,28 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         var warnings = new List<string>();
         if (root.ValueKind != JsonValueKind.Object)
         {
-            errors.Add("The document root must be a JSON object.");
+            errors.Add(DiagnosticText.Get("Contract_Root"));
             return Result(contract.Id, path, null, errors, warnings);
         }
 
+        PackageVerifier.RejectDuplicateProperties(root);
         int? version = ReadVersion(root, contract.Id);
         if (version is null)
         {
-            errors.Add("schemaVersion is required.");
+            errors.Add(DiagnosticText.Get("Contract_VersionRequired"));
         }
         else if (!contract.SupportedVersions.Contains(version.Value))
         {
-            errors.Add($"Unsupported {contract.Id} schema version {version}; supported: {string.Join(", ", contract.SupportedVersions)}.");
+            errors.Add(DiagnosticText.Get("Contract_Unsupported", contract.Id, version, string.Join(", ", contract.SupportedVersions)));
         }
         else if (contract.DeprecatedVersions.Contains(version.Value))
         {
-            warnings.Add($"Schema version {version} is deprecated; use version {contract.CurrentVersion}.");
+            warnings.Add(DiagnosticText.Get("Contract_Deprecated", version, contract.CurrentVersion));
         }
 
         switch (contract.Id)
         {
-            case "config": ValidateConfig(root, errors); break;
+            case "config": ValidateConfig(root, version, errors); break;
             case "report": ValidateReport(root, version, errors); break;
             case "completion-marker": ValidateCompletionMarker(root, errors); break;
             case "package-manifest": ValidatePackageManifest(root, errors); break;
@@ -205,10 +208,10 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
                 RequireString(root, "product", errors);
                 RequireString(root, "entryPoint", errors);
                 if (!TryGet(root, "files", out JsonElement payload) || payload.ValueKind != JsonValueKind.Array || payload.GetArrayLength() == 0)
-                    errors.Add("files must be a non-empty array.");
+                    errors.Add(DiagnosticText.Get("Contract_FilesRequired"));
                 else foreach (JsonElement entry in payload.EnumerateArray())
                 {
-                    if (entry.ValueKind != JsonValueKind.Object) { errors.Add("File entry must be an object."); continue; }
+                    if (entry.ValueKind != JsonValueKind.Object) { errors.Add(DiagnosticText.Get("Contract_FileObject")); continue; }
                     RequireString(entry, "path", errors); RequireInteger(entry, "size", errors); RequireString(entry, "sha256", errors);
                 }
                 break;
@@ -219,27 +222,34 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
                 foreach (string property in new[] { "product", "repository", "version", "commit", "runtimeIdentifier", "artifact", "sha256" }) RequireString(root, property, errors);
                 RequireInteger(root, "size", errors);
                 break;
-            default: errors.Add($"No validator is registered for contract {contract.Id}."); break;
+            default: errors.Add(DiagnosticText.Get("Contract_NoValidator", contract.Id)); break;
         }
         return Result(contract.Id, path, version, errors, warnings);
     }
 
-    private static void ValidateConfig(JsonElement root, List<string> errors)
+    private static void ValidateConfig(JsonElement root, int? version, List<string> errors)
     {
-        foreach (string section in new[] { "storage", "session", "security", "cache", "updates", "privacy", "ui" })
+        foreach (string section in version == 1 ? new[] { "storage", "session", "security", "privacy", "ui" } : new[] { "storage", "session", "security", "cache", "updates", "privacy", "ui" })
             RequireObject(root, section, errors);
         if (TryGet(root, "ui", out JsonElement ui) && ui.ValueKind == JsonValueKind.Object
             && TryGet(ui, "language", out JsonElement language)
             && language.ValueKind == JsonValueKind.String
             && language.GetString() is string value
             && value is not ("ru" or "en" or "auto"))
-            errors.Add("ui.language must be ru, en or auto.");
+            errors.Add(DiagnosticText.Get("Contract_UiLanguage"));
     }
 
     private static void ValidateReport(JsonElement root, int? version, List<string> errors)
     {
+        if (version == 0 && IsRawLegacyReport(root))
+        {
+            _ = ContractMigrationService.ReadLegacySession(root.GetRawText());
+            return;
+        }
         RequireString(root, "language", errors);
         RequireObject(root, "session", errors);
+        if (version == 0 && TryGet(root, "session", out JsonElement historical) && historical.ValueKind == JsonValueKind.Object)
+            _ = ContractMigrationService.ReadLegacySession(historical.GetRawText());
         if (version == 1)
         {
             RequireString(root, "generatedAt", errors);
@@ -249,7 +259,7 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
             && language.ValueKind == JsonValueKind.String
             && language.GetString() is string value
             && value is not ("ru" or "en"))
-            errors.Add("language must be ru or en.");
+            errors.Add(DiagnosticText.Get("Contract_ReportLanguage"));
     }
 
     private static void ValidateCompletionMarker(JsonElement root, List<string> errors)
@@ -266,7 +276,7 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         RequireString(root, "createdAt", errors);
         if (!TryGet(root, "files", out JsonElement files) || files.ValueKind != JsonValueKind.Array)
         {
-            errors.Add("files must be an array.");
+            errors.Add(DiagnosticText.Get("Contract_FilesArray"));
             return;
         }
 
@@ -275,7 +285,7 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         {
             if (file.ValueKind != JsonValueKind.Object)
             {
-                errors.Add($"files[{index}] must be an object.");
+                errors.Add(DiagnosticText.Get("Contract_IndexedFile", index));
                 index++;
                 continue;
             }
@@ -287,13 +297,13 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
                 string value = pathElement.GetString() ?? string.Empty;
                 string[] segments = value.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
                 if (Path.IsPathRooted(value) || segments.Contains("..", StringComparer.Ordinal))
-                    errors.Add($"files[{index}].path must be relative and must not contain '..'.");
+                    errors.Add(DiagnosticText.Get("Contract_RelativePath", index));
             }
             if (TryGet(file, "sha256", out JsonElement hashElement) && hashElement.ValueKind == JsonValueKind.String)
             {
                 string hash = hashElement.GetString() ?? string.Empty;
                 if (hash.Length != 64 || hash.Any(x => !Uri.IsHexDigit(x)))
-                    errors.Add($"files[{index}].sha256 must contain 64 hexadecimal characters.");
+                    errors.Add(DiagnosticText.Get("Contract_Hash", index));
             }
             index++;
         }
@@ -301,31 +311,31 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
 
     private static int? ReadVersion(JsonElement root, string contractId)
     {
-        if (TryGet(root, "schemaVersion", out JsonElement version)
-            && version.ValueKind == JsonValueKind.Number
-            && version.TryGetInt32(out int result))
-            return result;
-        if (contractId == "report" && Has(root, "language") && Has(root, "session")) return 0;
+        if (TryGet(root, "schemaVersion", out JsonElement version))
+            return version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out int result) ? result : null;
+        if (contractId == "report" && ((Has(root, "language") && Has(root, "session")) || IsRawLegacyReport(root))) return 0;
         return null;
     }
 
     private static void RequireObject(JsonElement root, string name, List<string> errors, string prefix = "")
     {
         if (!TryGet(root, name, out JsonElement value) || value.ValueKind != JsonValueKind.Object)
-            errors.Add($"{prefix}{name} must be an object.");
+            errors.Add(DiagnosticText.Get("Contract_Object", prefix, name));
     }
 
     private static void RequireString(JsonElement root, string name, List<string> errors, string prefix = "")
     {
         if (!TryGet(root, name, out JsonElement value) || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
-            errors.Add($"{prefix}{name} must be a non-empty string.");
+            errors.Add(DiagnosticText.Get("Contract_String", prefix, name));
     }
 
     private static void RequireInteger(JsonElement root, string name, List<string> errors, string prefix = "")
     {
         if (!TryGet(root, name, out JsonElement value) || value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out _))
-            errors.Add($"{prefix}{name} must be an integer.");
+            errors.Add(DiagnosticText.Get("Contract_Integer", prefix, name));
     }
+
+    private static bool IsRawLegacyReport(JsonElement root) => Has(root, "id") && Has(root, "templateId") && Has(root, "status") && Has(root, "targetFileHash");
 
     private static bool Has(JsonElement element, string name) => TryGet(element, name, out _);
 

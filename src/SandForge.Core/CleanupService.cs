@@ -49,11 +49,11 @@ public sealed class CleanupService(SessionStore store)
     public async Task DeleteSessionAsync(string sessionId, CancellationToken token, bool confirmStopped = false)
     {
         using FileStream lease = SessionLease.TryAcquire(store.DataDirectory, sessionId)
-            ?? throw new InvalidOperationException("Сессия используется другим процессом.");
+            ?? throw new InvalidOperationException(DiagnosticText.Get("SF0005"));
         SandboxSession session = await store.FindAsync(sessionId, token)
-            ?? throw new InvalidDataException("Сессия не найдена.");
+            ?? throw new InvalidDataException(DiagnosticText.Get("SF0006"));
         if (!CanDelete(session) || (session.Cleanup == CleanupState.Kept && !confirmStopped))
-            throw new InvalidOperationException("Нельзя удалять активную сессию. Для сохранённой сессии проверьте остановку Sandbox и используйте session delete --confirm-stopped.");
+            throw new InvalidOperationException(DiagnosticText.Get("SF0007"));
         SafePaths.RequireSessionWorkspace(store.DataDirectory, session.Id, session.WorkspacePath);
         _ = SafePaths.Measure(session.WorkspacePath, long.MaxValue, token);
         if (Directory.Exists(session.WorkspacePath)) Directory.Delete(session.WorkspacePath, true);

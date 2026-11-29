@@ -133,3 +133,11 @@ sandforge update channel stable|preview
 | `11` | timeout |
 | `12` | отменено пользователем |
 | `20` | доступно обновление |
+
+## Миграция исторических документов
+
+    sandforge schema migrate old.json --contract config --output new.json
+    sandforge schema migrate old.yaml --contract template --output new.yaml
+    sandforge schema migrate old-report.json --contract report --output new-report.json
+
+Создаётся только новый файл. Подробнее: [COMPATIBILITY.md](COMPATIBILITY.md).

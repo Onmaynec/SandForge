@@ -56,7 +56,7 @@ public sealed class CacheService
     public Task<CacheCleanupResult> CleanupAsync(string? type, bool dryRun, CancellationToken cancellationToken)
     {
         using FileStream lease = SessionLease.TryAcquire(_dataDirectory, "shared-cache")
-            ?? throw new InvalidOperationException("Cache используется активной сессией.");
+            ?? throw new InvalidOperationException(DiagnosticText.Get("SF0003"));
         string[] types = string.IsNullOrWhiteSpace(type) ? AllowedTypes.ToArray() : [type];
         int removed = 0;
         long reclaimed = 0;
@@ -104,7 +104,7 @@ public sealed class CacheService
     private static void ValidateType(string type)
     {
         if (!GuestPaths.ContainsKey(type))
-            throw new InvalidDataException($"Неизвестный тип cache: {type}. Допустимо: {string.Join(", ", AllowedTypes)}.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0004", type, string.Join(", ", AllowedTypes)));
     }
 
     private static long GetSize(DirectoryInfo directory, CancellationToken cancellationToken)

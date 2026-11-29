@@ -1,6 +1,6 @@
 # 🗺️ Roadmap SandForge
 
-Актуальная стабильная версия: **`0.6.0`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
+Актуальная стабильная версия: **`0.7.0`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
 
 ## ✅ 0.1.0-alpha — Безопасный сквозной сценарий
 
@@ -78,6 +78,14 @@
 
 Задача: [#15 — Добавить подпись шаблонов и релизов](https://github.com/Onmaynec/SandForge/issues/15).
 
+## ✅ 0.7.0 — Локализация и миграции
+
+- [x] общий каталог диагностики Core и guest RU/EN;
+- [x] безопасные миграции template v1, config v1, report v0;
+- [x] SQLite schema 3 и идемпотентный импорт исторического индекса;
+- [x] отдельный CI для fixtures, локализации и проверки гостевого скрипта;
+- [ ] ручная приёмка полного сценария на Windows Sandbox.
+
 ## 🎯 1.0.0 — Стабильная платформа
 
 - [~] окончательно зафиксировать compatibility policy и миграции — [#14](https://github.com/Onmaynec/SandForge/issues/14);
@@ -89,8 +97,8 @@
 ## Порядок работ
 
 1. `0.6.0`: trust model и подписи — реализовано;
-2. завершение локализации Core/guest;
-3. стабильные schema migrations и расширенные legacy fixtures;
+2. локализация Core/guest и стабильные миграции — реализованы в 0.7.0; ручная приёмка остаётся;
+3. Collector SDK (следующая версия 0.8.0);
 4. Collector SDK и backend abstraction;
 5. внешний security review и подготовка `1.0.0`.
 

@@ -103,7 +103,7 @@ internal sealed class TuiApplication
     {
         var store = new TemplateTrustStore(_dataDirectory);
         foreach (TrustedTemplateKey key in store.List()) AnsiConsole.WriteLine($"{key.Status} {key.Fingerprint}");
-        AnsiConsole.WriteLine("Inspect .sftemplate (empty to return; trust add/revoke in CLI):");
+        AnsiConsole.WriteLine(DiagnosticText.Get("Trust_InspectPrompt"));
         string? path = Console.ReadLine();
         if (string.IsNullOrWhiteSpace(path)) return;
         TemplateTrustInfo result = new TemplatePackageService(store).Inspect(path.Trim('"'));
@@ -208,8 +208,8 @@ internal sealed class TuiApplication
         table.Title = new TableTitle(_text["Security_Title"]);
         table.AddColumn(_text["Security_Title"]);
         table.AddColumn("Value");
-        table.AddRow("Template trust", Markup.Escape(plan.TemplateTrust?.Status.ToString() ?? "Local YAML (no signature)"));
-        if (plan.TemplateTrust?.Fingerprint is string fingerprint) table.AddRow("Fingerprint", Markup.Escape(fingerprint));
+        table.AddRow(DiagnosticText.Get("Report_Trust"), Markup.Escape(plan.TemplateTrust?.Status.ToString() ?? DiagnosticText.Get("Report_TrustLocal")));
+        if (plan.TemplateTrust?.Fingerprint is string fingerprint) table.AddRow(DiagnosticText.Get("Trust_Fingerprint"), Markup.Escape(fingerprint));
         table.AddRow(_text["Security_Risk"], RiskMarkup(plan.Security.Risk));
         table.AddRow(_text["Security_Network"], Markup.Escape(_text.Network(plan.Sandbox.Network)));
         table.AddRow(_text["Security_Clipboard"], Markup.Escape(_text.Clipboard(plan.Sandbox.Clipboard)));
@@ -365,11 +365,11 @@ internal sealed class TuiApplication
             var table = new Table().Border(TableBorder.Rounded);
             table.AddColumn("Setting");
             table.AddColumn("Value");
-            table.AddRow("Repository", Markup.Escape(settings.Repository));
-            table.AddRow("Channel", Markup.Escape(settings.Channel));
-            table.AddRow("Auto check", settings.AutoCheck.ToString());
-            table.AddRow("Auto apply", settings.AutoApply.ToString());
-            table.AddRow("Interval", $"{settings.IntervalHours} h");
+            table.AddRow(DiagnosticText.Get("Update_Repository"), Markup.Escape(settings.Repository));
+            table.AddRow(DiagnosticText.Get("Update_Channel"), Markup.Escape(settings.Channel));
+            table.AddRow(DiagnosticText.Get("Update_AutoCheck"), settings.AutoCheck.ToString());
+            table.AddRow(DiagnosticText.Get("Update_AutoApply"), settings.AutoApply.ToString());
+            table.AddRow(DiagnosticText.Get("Update_Interval"), $"{settings.IntervalHours} h");
             AnsiConsole.Write(table);
 
             UpdateAction action = AnsiConsole.Prompt(

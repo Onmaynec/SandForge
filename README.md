@@ -5,7 +5,7 @@
 <p align="center">
   <a href="../../actions/workflows/build.yml"><img alt="Сборка" src="https://img.shields.io/github/actions/workflow/status/Onmaynec/SandForge/build.yml?branch=main&label=сборка"></a>
   <a href="../../actions/workflows/test.yml"><img alt="Тесты" src="https://img.shields.io/github/actions/workflow/status/Onmaynec/SandForge/test.yml?branch=main&label=тесты"></a>
-  <a href="../../releases/tag/v0.6.0"><img alt="Версия" src="https://img.shields.io/badge/версия-0.6.0-2ea44f"></a>
+  <a href="../../releases/tag/v0.7.0"><img alt="Версия" src="https://img.shields.io/badge/версия-0.7.0-2ea44f"></a>
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/лицензия-MIT-green"></a>
@@ -21,13 +21,13 @@
 
 ## 📌 Текущая версия
 
-**`0.6.0` — модель доверия и цифровые подписи.**
+**`0.7.0` — локализация Core/Guest и совместимость данных.**
 
 - подписанные пакеты .sftemplate, fingerprint, локальное доверие и отзыв ключей;
 - release metadata с GitHub Artifact Attestation, проверка до обновления;
 - trust status в CLI, TUI и отчётах. Подробнее: [Модель доверия](docs/TRUST.md).
 
-**Сохранены исправления безопасности 0.5.1.**
+**Сохранены исправления безопасности 0.5.1 и цифровые подписи 0.6.0.**
 
 - единый утверждённый план запуска и явный `--allow-risk` для CLI/Matrix;
 - повторная проверка хешей входных файлов, квоты и защита путей;
@@ -58,12 +58,12 @@
 
 ## 📥 Релиз
 
-Стабильная сборка Windows x64 доступна на странице [GitHub Release v0.6.0](../../releases/tag/v0.6.0):
+Стабильная сборка Windows x64 доступна на странице [GitHub Release v0.7.0](../../releases/tag/v0.7.0):
 
-- `SandForge-0.6.0-win-x64.zip`;
-- `SandForge-0.6.0-win-x64.zip.sha256`;
-- SandForge-0.6.0-win-x64.zip.release.json;
-- SandForge-0.6.0-win-x64.zip.bundle.jsonl.
+- `SandForge-0.7.0-win-x64.zip`;
+- `SandForge-0.7.0-win-x64.zip.sha256`;
+- SandForge-0.7.0-win-x64.zip.release.json;
+- SandForge-0.7.0-win-x64.zip.bundle.jsonl.
 
 Перед запуском проверьте цифровую подпись и SHA-256 согласно [инструкции доверия](docs/TRUST.md).
 
@@ -83,6 +83,7 @@ sandforge matrix run .\Application.exe --templates minimal,isolated-analysis
 sandforge session list
 sandforge report <session-id> --format html
 sandforge schema list
+sandforge schema migrate old.json --contract config --output migrated.json
 sandforge schema validate .\templates\minimal\sandforge.yaml
 sandforge recover
 sandforge cleanup --dry-run --older-than 30d
@@ -241,10 +242,10 @@ dotnet run --project src/SandForge.Cli -- --help
 Portable ZIP:
 
 ```powershell
-.\scripts\package.ps1 -Version 0.6.0
+.\scripts\package.ps1 -Version 0.7.0
 ```
 
-## ⚠️ Ограничения 0.6.0
+## ⚠️ Ограничения 0.7.0
 
 - остановка клиента Sandbox выполняется по принадлежащему сессии дескриптору процесса; невозможность подтвердить уничтожение guest требует ручной проверки;
 - квота workspace проверяется до запуска, периодически во время работы и при импорте; это не файловая квота ОС и не гарантирует предотвращение любого кратковременного переполнения диска;
@@ -255,7 +256,7 @@ Portable ZIP:
 - registry snapshot охватывает выбранные Run/Uninstall-разделы;
 - драйверы, обязательная перезагрузка и kernel-level изменения могут не поддерживаться Sandbox;
 - включение сети, clipboard или writable mounts уменьшает изоляцию;
-- часть низкоуровневых Core/guest diagnostic messages пока остаётся русской;
+- диагностика SandForge использует RU/EN; тексты Windows, сторонних инструментов и ранее сохранённых отчётов остаются исходными;
 - для проверки подписи релиза требуется официальный GitHub CLI; подпись не гарантирует безопасность содержимого и не является Authenticode.
 
 ## 🤝 Участие и безопасность

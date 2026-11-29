@@ -1,3 +1,4 @@
+using SandForge.Domain;
 namespace SandForge.Core;
 
 /// <summary>Fail closed for reparse points and paths outside managed roots.</summary>
@@ -15,7 +16,7 @@ public static class SafePaths
 
     public static void RequireInside(string root, string candidate)
     {
-        if (!IsInside(root, candidate)) throw new InvalidDataException("Путь находится за пределами разрешённого каталога.");
+        if (!IsInside(root, candidate)) throw new InvalidDataException(DiagnosticText.Get("SF0035"));
         RejectReparsePoints(candidate);
     }
 
@@ -24,7 +25,7 @@ public static class SafePaths
         string root = Path.Combine(dataDirectory, "sessions");
         RequireInside(root, path);
         if (!Path.GetFullPath(path).Equals(Path.GetFullPath(Path.Combine(root, sessionId)), Comparison))
-            throw new InvalidDataException("Рабочий каталог не соответствует идентификатору сессии.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0036"));
     }
 
     public static void RejectReparsePoints(string path)
@@ -35,7 +36,7 @@ public static class SafePaths
             try
             {
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("Символические ссылки и точки повторной обработки запрещены.");
+                    throw new InvalidDataException(DiagnosticText.Get("SF0037"));
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
@@ -69,7 +70,7 @@ public static class SafePaths
         {
             token.ThrowIfCancellationRequested();
             long bytes = new FileInfo(file).Length;
-            if (bytes > limit - size) throw new InvalidDataException("Превышена общая квота рабочего каталога.");
+            if (bytes > limit - size) throw new InvalidDataException(DiagnosticText.Get("SF0038"));
             size += bytes;
         }
         return size;
@@ -81,7 +82,7 @@ public static class SessionLease
     public static FileStream? TryAcquire(string dataDirectory, string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || sessionId.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
-            throw new InvalidDataException("Некорректный идентификатор сессии.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0039"));
         string directory = Path.Combine(dataDirectory, "session-locks");
         SafePaths.RejectReparsePoints(directory);
         Directory.CreateDirectory(directory);

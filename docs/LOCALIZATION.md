@@ -1,70 +1,14 @@
-# 🌐 Локализация RU/EN в SandForge 0.5.0
+# Локализация RU/EN в SandForge 0.7.0
 
-SandForge использует общий resource catalog для CLI, TUI и отчётов. Русский язык является neutral fallback.
+Русский — neutral fallback. В sandforge.json настройте ui.language: ru, en или auto (английская UI-culture ОС → en, иначе ru). Альтернативно:
 
-## Настройка
+    $env:SANDFORGE_LANGUAGE = 'en'
+    sandforge
 
-В `sandforge.json`:
+Общие ресурсы CLI/TUI/отчётов: SandForge.Reporting/Resources/Strings*.resx. Диагностика Core, security policy, trust, schema, updater, Sandbox backend и guest bootstrap: SandForge.Domain/Resources/Diagnostics*.resx. DiagnosticText использует выбранный язык в асинхронной области вызова, без глобального изменения языка других библиотечных пользователей. Отсутствующий перевод в en использует нейтральный русский ресурс; CI требует точного паритета ключей и параметров форматирования.
 
-```json
-{
-  "ui": {
-    "language": "ru"
-  }
-}
-```
+Guest script получает язык хоста при генерации, локализованные сообщения экранируются как PowerShell literals. UTF-8 BOM обеспечивает корректное чтение Windows PowerShell 5.1. Диагностика сторонних компонентов (DISM, Windows, winget, stdout/stderr и исключения ОС) сохраняется в оригинале и может быть на другом языке. Пользовательские названия шаблонов, пути и ранее сохранённые сообщения в истории не переписываются и не переводятся автоматически.
 
-Поддерживаемые значения:
+Не переводятся machine-readable identifiers: SecurityFinding.Code (например NETWORK_ENABLED, SECURITY_POLICY), enum values и schema ids, path names, collector IDs, completion marker keys, exit codes и имена команд/флагов. Ошибка security policy получает стабильный код в Exception.Data, CLI возвращает 7 вне зависимости от языка. JSON report сохраняет выбранный language, machine-readable enums, console/HTML используют локализованные подписи.
 
-- `ru` — русский язык;
-- `en` — английский язык;
-- `auto` — английский для английской UI-culture ОС, русский для остальных локалей.
-
-Временное переопределение без изменения файла:
-
-```powershell
-$env:SANDFORGE_LANGUAGE = 'en'
-sandforge
-```
-
-## Покрытие 0.5.0
-
-Локализованы:
-
-- CLI и основная справка;
-- Spectre.Console TUI;
-- security plan и lifecycle progress;
-- console и HTML reports;
-- schema CLI `list|describe|validate`;
-- основные validation warnings и ошибки presentation layer.
-
-Часть низкоуровневых Core/guest bootstrap diagnostics пока может оставаться русской. Завершение покрытия отслеживается в [issue #13](https://github.com/Onmaynec/SandForge/issues/13).
-
-## Отчёты
-
-Console и HTML reports используют выбранный язык. HTML получает корректный атрибут `lang`.
-
-JSON report schema `1` содержит:
-
-- `schemaVersion`;
-- `language`;
-- `generatedAt`;
-- `generatorVersion`;
-- `session`.
-
-Доменные enum/status значения и error codes остаются language-neutral.
-
-## Добавление ключей
-
-Ресурсы находятся в:
-
-- `src/SandForge.Reporting/Resources/Strings.resx` — русский neutral resource;
-- `src/SandForge.Reporting/Resources/Strings.en.resx` — английский resource.
-
-Новый обязательный ключ добавляется в оба файла и в `UiText.RequiredKeys`. Тест `LocalizationTests.EveryLanguageContainsAllRequiredKeys` останавливает CI, если ключ отсутствует в одном из языков.
-
-Security finding codes, session statuses, schema identifiers и exit codes не переводятся на уровне domain. Перевод выполняется только в presentation layer.
-
-## Критерий полного покрытия
-
-Перед `1.0.0` сценарий `ui.language: en` должен полностью проходить TUI → запуск → collectors → report без русских пользовательских сообщений. Технические machine-readable коды при этом не меняются.
+При добавлении диагностики создайте устойчивый ключ в обоих Diagnostics resx; не вставляйте пользовательский текст в исключения Core/guest напрямую. scripts/check-localization.py проверяет паритет, placeholders, ссылки на ключи и распространённые hardcoded diagnostic patterns. Тесты формируют план, bootstrap (проверка синтаксиса PowerShell без выполнения shutdown) и отчёт на обоих языках. Полный интерактивный сценарий внутри реальной Windows Sandbox остаётся задачей ручной приёмки [#13](https://github.com/Onmaynec/SandForge/issues/13).

@@ -34,9 +34,9 @@ public sealed class ArtifactManager(long maximumTotalBytes = 1024L * 1024 * 1024
                     ? "collector"
                     : "user-output";
                 string publicRelative = type == "collector" ? relative[".sandforge/".Length..] : relative;
-                if (!seen.Add(publicRelative)) throw new InvalidDataException("Конфликт путей артефактов.");
+                if (!seen.Add(publicRelative)) throw new InvalidDataException(DiagnosticText.Get("SF0001"));
                 if (type == "user-output" && publicRelative.StartsWith("collectors/", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Каталог collectors зарезервирован.");
+                    throw new InvalidDataException(DiagnosticText.Get("SF0002"));
                 SessionArtifact? artifact = await ImportFileAsync(source, publicRelative, type, workspace.Artifacts, remaining, cancellationToken);
                 if (artifact is null) { truncated = true; continue; }
                 remaining -= artifact.Size;

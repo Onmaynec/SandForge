@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using SandForge.Domain;
 
@@ -27,6 +28,7 @@ public sealed class SessionStore
         }.ToString();
     }
 
+    public const int CurrentSchemaVersion = 3;
     public string DatabasePath => _databasePath;
     public string DataDirectory => _dataDirectory;
 
@@ -36,7 +38,12 @@ public sealed class SessionStore
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
         using SqliteTransaction transaction = connection.BeginTransaction();
+        await SaveCoreAsync(connection, transaction, session, cancellationToken);
+        transaction.Commit();
+    }
 
+    private static async Task SaveCoreAsync(SqliteConnection connection, SqliteTransaction transaction, SandboxSession session, CancellationToken cancellationToken)
+    {
         await using (SqliteCommand command = connection.CreateCommand())
         {
             command.Transaction = transaction;
@@ -117,7 +124,6 @@ public sealed class SessionStore
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        transaction.Commit();
     }
 
     public async Task<IReadOnlyList<SandboxSession>> LoadAsync(CancellationToken cancellationToken)
@@ -184,17 +190,39 @@ public sealed class SessionStore
         try
         {
             if (_initialized) return;
+            SafePaths.RejectReparsePoints(_databasePath);
             Directory.CreateDirectory(_dataDirectory);
             await using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync(cancellationToken);
-            await using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = """
-                PRAGMA foreign_keys=ON;
-                CREATE TABLE IF NOT EXISTS MigrationHistory(
-                    Version INTEGER PRIMARY KEY,
-                    AppliedAt TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS Sessions(
+            // An immediate transaction serializes migration across independent processes.
+            using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
+            long historyExists = (long)(await ScalarAsync(connection, transaction,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='MigrationHistory'", cancellationToken))!;
+            if (historyExists == 0)
+            {
+                long tables = (long)(await ScalarAsync(connection, transaction,
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", cancellationToken))!;
+                if (tables != 0) throw new InvalidDataException(DiagnosticText.Get("Db_Unknown"));
+                await SqlAsync(connection, transaction, "CREATE TABLE MigrationHistory(Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL)", cancellationToken);
+            }
+
+            var versions = new List<int>();
+            await using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "SELECT Version FROM MigrationHistory ORDER BY Version";
+                await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken)) versions.Add(reader.GetInt32(0));
+            }
+            if (versions.Count > CurrentSchemaVersion || !versions.SequenceEqual(Enumerable.Range(1, versions.Count)))
+                throw new InvalidDataException(DiagnosticText.Get("Db_History"));
+
+            for (int version = versions.Count + 1; version <= CurrentSchemaVersion; version++)
+            {
+                string migration = version switch
+                {
+                    1 => """
+                CREATE TABLE Sessions(
                     Id TEXT PRIMARY KEY,
                     TemplateId TEXT NOT NULL,
                     CreatedAt TEXT NOT NULL,
@@ -210,7 +238,7 @@ public sealed class SessionStore
                     Error TEXT NULL,
                     UpdatedAt TEXT NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS SessionArtifacts(
+                CREATE TABLE SessionArtifacts(
                     Id TEXT PRIMARY KEY,
                     SessionId TEXT NOT NULL REFERENCES Sessions(Id) ON DELETE CASCADE,
                     Type TEXT NOT NULL,
@@ -219,7 +247,7 @@ public sealed class SessionStore
                     Sha256 TEXT NOT NULL,
                     CreatedAt TEXT NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS CollectorResults(
+                CREATE TABLE CollectorResults(
                     SessionId TEXT NOT NULL REFERENCES Sessions(Id) ON DELETE CASCADE,
                     CollectorId TEXT NOT NULL,
                     RelativePath TEXT NOT NULL,
@@ -227,31 +255,118 @@ public sealed class SessionStore
                     Error TEXT NULL,
                     PRIMARY KEY(SessionId, CollectorId)
                 );
-                CREATE TABLE IF NOT EXISTS SessionTemplateTrust(
-                    SessionId TEXT PRIMARY KEY REFERENCES Sessions(Id) ON DELETE CASCADE,
-                    TrustJson TEXT NOT NULL
-                );
-                INSERT OR IGNORE INTO MigrationHistory(Version, AppliedAt) VALUES(1, CURRENT_TIMESTAMP);
-                INSERT OR IGNORE INTO MigrationHistory(Version, AppliedAt) VALUES(2, CURRENT_TIMESTAMP);
-                """;
-            await command.ExecuteNonQueryAsync(cancellationToken);
+                """,
+                    2 => """
+                        CREATE TABLE SessionTemplateTrust(
+                            SessionId TEXT PRIMARY KEY REFERENCES Sessions(Id) ON DELETE CASCADE,
+                            TrustJson TEXT NOT NULL
+                        );
+                        """,
+                    3 => """
+                        CREATE TABLE LegacySessionImport(
+                            Id INTEGER PRIMARY KEY CHECK(Id=1),
+                            Sha256 TEXT NOT NULL,
+                            ImportedCount INTEGER NOT NULL,
+                            ExistingCount INTEGER NOT NULL,
+                            ImportedAt TEXT NOT NULL
+                        );
+                        """,
+                    _ => throw new InvalidDataException(DiagnosticText.Get("Db_History"))
+                };
+                await SqlAsync(connection, transaction, migration, cancellationToken);
+                await using SqliteCommand record = connection.CreateCommand();
+                record.Transaction = transaction;
+                record.CommandText = "INSERT INTO MigrationHistory(Version, AppliedAt) VALUES($version, $time)";
+                Add(record, "$version", version);
+                Add(record, "$time", DateTimeOffset.UtcNow.ToString("O"));
+                await record.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await ImportLegacyJsonAsync(connection, transaction, cancellationToken);
+            await using (SqliteCommand check = connection.CreateCommand())
+            {
+                check.Transaction = transaction;
+                check.CommandText = "PRAGMA foreign_key_check";
+                await using SqliteDataReader reader = await check.ExecuteReaderAsync(cancellationToken);
+                if (await reader.ReadAsync(cancellationToken)) throw new InvalidDataException(DiagnosticText.Get("Db_ForeignKeys"));
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            transaction.Commit();
             _initialized = true;
-            try { await ImportLegacyJsonAsync(cancellationToken); }
-            catch { _initialized = false; throw; }
         }
         finally { _initializationLock.Release(); }
     }
 
-    private async Task ImportLegacyJsonAsync(CancellationToken cancellationToken)
+    private async Task ImportLegacyJsonAsync(SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
     {
         string legacyPath = Path.Combine(_dataDirectory, "sessions", "index.json");
+        SafePaths.RejectReparsePoints(legacyPath);
         if (!File.Exists(legacyPath)) return;
-        List<SandboxSession>? sessions;
-        await using (FileStream stream = File.OpenRead(legacyPath))
-            sessions = await JsonSerializer.DeserializeAsync<List<SandboxSession>>(stream, JsonOptions, cancellationToken);
-        if (sessions is not null)
-            foreach (SandboxSession session in sessions) await SaveAsync(session, cancellationToken);
-        File.Move(legacyPath, legacyPath + ".migrated", true);
+        byte[] bytes;
+        await using (var stream = new FileStream(legacyPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (stream.Length > 64 * 1024 * 1024) throw new InvalidDataException(DiagnosticText.Get("Db_LegacyLarge"));
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            bytes = buffer.ToArray();
+        }
+        string hash = Convert.ToHexString(SHA256.HashData(bytes));
+        string? imported = await ScalarAsync(connection, transaction, "SELECT Sha256 FROM LegacySessionImport WHERE Id=1", cancellationToken) as string;
+        if (imported is not null)
+        {
+            if (!imported.Equals(hash, StringComparison.Ordinal)) throw new InvalidDataException(DiagnosticText.Get("Db_LegacyChanged"));
+            return; // Never replay a committed import, including after a crash or a session deletion.
+        }
+        string json = System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+        using JsonDocument doc = JsonDocument.Parse(json);
+        PackageVerifier.RejectDuplicateProperties(doc.RootElement);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException(DiagnosticText.Get("Db_LegacyInvalid"));
+        var sessions = new List<SandboxSession>();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement item in doc.RootElement.EnumerateArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SandboxSession session = ContractMigrationService.ReadLegacySession(item.GetRawText());
+            if (!ids.Add(session.Id)) throw new InvalidDataException(DiagnosticText.Get("Db_LegacyInvalid"));
+            sessions.Add(session);
+        }
+        int added = 0, existing = 0;
+        foreach (SandboxSession session in sessions)
+        {
+            await using SqliteCommand probe = connection.CreateCommand();
+            probe.Transaction = transaction;
+            probe.CommandText = "SELECT COUNT(*) FROM Sessions WHERE Id=$id COLLATE NOCASE";
+            Add(probe, "$id", session.Id);
+            if ((long)(await probe.ExecuteScalarAsync(cancellationToken))! != 0) { existing++; continue; }
+            await SaveCoreAsync(connection, transaction, session, cancellationToken);
+            added++;
+        }
+        await using SqliteCommand marker = connection.CreateCommand();
+        marker.Transaction = transaction;
+        marker.CommandText = "INSERT INTO LegacySessionImport(Id, Sha256, ImportedCount, ExistingCount, ImportedAt) VALUES(1, $hash, $added, $existing, $time)";
+        Add(marker, "$hash", hash);
+        Add(marker, "$added", added);
+        Add(marker, "$existing", existing);
+        Add(marker, "$time", DateTimeOffset.UtcNow.ToString("O"));
+        await marker.ExecuteNonQueryAsync(cancellationToken);
+        // Keep original bytes as recovery evidence. The committed marker prevents reimport.
+    }
+
+    private static async Task<object?> ScalarAsync(SqliteConnection connection, SqliteTransaction transaction, string sql, CancellationToken token)
+    {
+        await using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        return await command.ExecuteScalarAsync(token);
+    }
+
+    private static async Task SqlAsync(SqliteConnection connection, SqliteTransaction transaction, string sql, CancellationToken token)
+    {
+        await using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync(token);
     }
 
     private static SandboxSession ReadSessionRow(SqliteDataReader reader) => new()

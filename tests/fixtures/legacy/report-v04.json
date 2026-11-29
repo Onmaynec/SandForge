@@ -1,0 +1,24 @@
+{
+  "Language": "en",
+  "Session": {
+    "Id": "legacy-session",
+    "TemplateId": "minimal",
+    "CreatedAt": "2026-08-01T00:00:00+00:00",
+    "StartedAt": null,
+    "EndedAt": null,
+    "Status": 8,
+    "WorkspacePath": "sessions/legacy-session",
+    "ConfigurationPath": "sessions/legacy-session/config/test.wsb",
+    "TargetFileHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "Risk": 0,
+    "SandboxProcessId": null,
+    "Artifacts": [],
+    "Collectors": [],
+    "Cleanup": 1,
+    "Error": null,
+    "futureField": "preserve me"
+  },
+  "customMetadata": {
+    "keep": true
+  }
+}

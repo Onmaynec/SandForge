@@ -13,10 +13,10 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         string fullPath = Path.GetFullPath(path);
-        if (!File.Exists(fullPath)) throw new FileNotFoundException("Файл шаблона не найден.", fullPath);
+        if (!File.Exists(fullPath)) throw new FileNotFoundException(DiagnosticText.Get("SF0085"), fullPath);
 
         if (fullPath.EndsWith(TemplatePackageService.Extension, StringComparison.OrdinalIgnoreCase))
-            return await (packages ?? throw new InvalidDataException("Хранилище доверия не настроено.")).LoadAsync(fullPath, this, cancellationToken);
+            return await (packages ?? throw new InvalidDataException(DiagnosticText.Get("SF0086"))).LoadAsync(fullPath, this, cancellationToken);
         return await LoadYamlAsync(fullPath, FindTemplateRoot(fullPath), cancellationToken);
     }
 
@@ -37,7 +37,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
     {
         string fullPath = EnsureInside(root, path);
         SafePaths.RejectReparsePoints(fullPath);
-        if (!stack.Add(fullPath)) throw new InvalidDataException($"Обнаружен цикл extends/includes: {Path.GetFileName(fullPath)}.");
+        if (!stack.Add(fullPath)) throw new InvalidDataException(DiagnosticText.Get("SF0087", Path.GetFileName(fullPath)));
         try
         {
             ParsedDocument document = await ParseDocumentAsync(fullPath, cancellationToken);
@@ -245,7 +245,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
         {
             if (mount is null) return;
             if (string.IsNullOrWhiteSpace(mount.Source) || string.IsNullOrWhiteSpace(mount.Destination))
-                throw new InvalidDataException("Для каждого mount требуются source и destination.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0088"));
             patch.Mounts.Add(new MountDefinition(mount.Source, mount.Destination, mount.Mode));
             mount = null;
         }
@@ -253,7 +253,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
         void FlushPackage()
         {
             if (package is null) return;
-            if (string.IsNullOrWhiteSpace(package.Id)) throw new InvalidDataException("Для provisioning package требуется id.");
+            if (string.IsNullOrWhiteSpace(package.Id)) throw new InvalidDataException(DiagnosticText.Get("SF0089"));
             patch.Packages.Add(new PackageDefinition { Id = package.Id, Version = package.Version, Source = package.Source });
             package = null;
         }
@@ -261,7 +261,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
         void FlushInstaller()
         {
             if (installer is null) return;
-            if (string.IsNullOrWhiteSpace(installer.Path)) throw new InvalidDataException("Для provisioning installer требуется path.");
+            if (string.IsNullOrWhiteSpace(installer.Path)) throw new InvalidDataException(DiagnosticText.Get("SF0090"));
             string source = Path.GetFullPath(Path.Combine(directory, Environment.ExpandEnvironmentVariables(installer.Path)));
             patch.Installers.Add(new InstallerDefinition
             {
@@ -310,14 +310,14 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
     private static TemplateDefinition BuildDefinition(TemplatePatch patch, IReadOnlyList<string> sources)
     {
         int schemaVersion = patch.SchemaVersion ?? 1;
-        if (schemaVersion is not 1 and not 2) throw new InvalidDataException($"Неподдерживаемая версия схемы шаблона: {schemaVersion}.");
+        if (schemaVersion is not 1 and not 2) throw new InvalidDataException(DiagnosticText.Get("SF0091", schemaVersion));
         string name = patch.Name ?? "custom";
         int memory = patch.MemoryMb ?? 4096;
         TimeSpan timeout = patch.Timeout ?? TimeSpan.FromMinutes(15);
         int cacheSize = patch.CacheMaximumSizeMb ?? 2048;
-        if (memory < 1024) throw new InvalidDataException("sandbox.memoryMb должен быть не меньше 1024.");
-        if (timeout <= TimeSpan.Zero) throw new InvalidDataException("session.timeout должен быть положительным.");
-        if (cacheSize is < 64 or > 32768) throw new InvalidDataException("cache.maximumSizeMb должен быть в диапазоне 64–32768.");
+        if (memory < 1024) throw new InvalidDataException(DiagnosticText.Get("SF0092"));
+        if (timeout <= TimeSpan.Zero) throw new InvalidDataException(DiagnosticText.Get("SF0093"));
+        if (cacheSize is < 64 or > 32768) throw new InvalidDataException(DiagnosticText.Get("SF0094"));
 
         return new TemplateDefinition
         {
@@ -402,7 +402,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
 
     private static string ResolveReference(string sourceFile, string root, string reference)
     {
-        if (string.IsNullOrWhiteSpace(reference)) throw new InvalidDataException("Пустая ссылка extends/includes.");
+        if (string.IsNullOrWhiteSpace(reference)) throw new InvalidDataException(DiagnosticText.Get("SF0095"));
         string candidate = Path.IsPathRooted(reference)
             ? reference
             : Path.Combine(Path.GetDirectoryName(sourceFile)!, reference);
@@ -424,8 +424,8 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
     {
         string normalizedCandidate = Path.GetFullPath(candidate);
         if (!SafePaths.IsInside(root, normalizedCandidate))
-            throw new InvalidDataException("extends/includes не может выходить за корень шаблонов.");
-        if (!File.Exists(normalizedCandidate)) throw new FileNotFoundException("Подключаемый файл шаблона не найден.", normalizedCandidate);
+            throw new InvalidDataException(DiagnosticText.Get("SF0096"));
+        if (!File.Exists(normalizedCandidate)) throw new FileNotFoundException(DiagnosticText.Get("SF0097"), normalizedCandidate);
         return normalizedCandidate;
     }
 
@@ -460,15 +460,15 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
     private static T ParseEnum<T>(string value) where T : struct, Enum
     {
         string normalized = Unquote(value).Replace("-", string.Empty, StringComparison.Ordinal);
-        if (!Enum.TryParse(normalized, true, out T result)) throw new InvalidDataException($"Недопустимое значение {typeof(T).Name}: {value}.");
+        if (!Enum.TryParse(normalized, true, out T result)) throw new InvalidDataException(DiagnosticText.Get("SF0098", typeof(T).Name, value));
         return result;
     }
 
     private static int ParseInt(string value, string key) =>
-        int.TryParse(Unquote(value), out int result) ? result : throw new InvalidDataException($"{key} должен быть целым числом.");
+        int.TryParse(Unquote(value), out int result) ? result : throw new InvalidDataException(DiagnosticText.Get("SF0099", key));
 
     private static bool ParseBool(string value, string key) =>
-        bool.TryParse(Unquote(value), out bool result) ? result : throw new InvalidDataException($"{key} должен иметь значение true или false.");
+        bool.TryParse(Unquote(value), out bool result) ? result : throw new InvalidDataException(DiagnosticText.Get("SF0100", key));
 
     private static TimeSpan ParseDuration(string value)
     {
@@ -476,7 +476,7 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
         if (text.EndsWith('m') && double.TryParse(text[..^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double minutes)) return TimeSpan.FromMinutes(minutes);
         if (text.EndsWith('h') && double.TryParse(text[..^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double hours)) return TimeSpan.FromHours(hours);
         if (text.EndsWith('s') && double.TryParse(text[..^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double seconds)) return TimeSpan.FromSeconds(seconds);
-        throw new InvalidDataException($"Недопустимая длительность: {value}.");
+        throw new InvalidDataException(DiagnosticText.Get("SF0101", value));
     }
 
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value;

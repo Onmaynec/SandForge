@@ -1,0 +1,723 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SF0001" xml:space="preserve">
+    <value>Конфликт путей артефактов.</value>
+  </data>
+  <data name="SF0002" xml:space="preserve">
+    <value>Каталог collectors зарезервирован.</value>
+  </data>
+  <data name="SF0003" xml:space="preserve">
+    <value>Cache используется активной сессией.</value>
+  </data>
+  <data name="SF0004" xml:space="preserve">
+    <value>Неизвестный тип cache: {0}. Допустимо: {1}.</value>
+  </data>
+  <data name="SF0005" xml:space="preserve">
+    <value>Сессия используется другим процессом.</value>
+  </data>
+  <data name="SF0006" xml:space="preserve">
+    <value>Сессия не найдена.</value>
+  </data>
+  <data name="SF0007" xml:space="preserve">
+    <value>Нельзя удалять активную сессию. Для сохранённой сессии проверьте остановку Sandbox и используйте session delete --confirm-stopped.</value>
+  </data>
+  <data name="SF0008" xml:space="preserve">
+    <value>Слишком много записей в пакете.</value>
+  </data>
+  <data name="SF0009" xml:space="preserve">
+    <value>Дублирующийся путь в архиве.</value>
+  </data>
+  <data name="SF0010" xml:space="preserve">
+    <value>Ссылки в архиве запрещены.</value>
+  </data>
+  <data name="SF0011" xml:space="preserve">
+    <value>Некорректная запись каталога.</value>
+  </data>
+  <data name="SF0012" xml:space="preserve">
+    <value>Превышена квота распаковки.</value>
+  </data>
+  <data name="SF0013" xml:space="preserve">
+    <value>Размер записи архива не совпадает с объявленным.</value>
+  </data>
+  <data name="SF0014" xml:space="preserve">
+    <value>Размер распакованного файла не совпадает.</value>
+  </data>
+  <data name="SF0015" xml:space="preserve">
+    <value>Manifest пакета отсутствует или превышает лимит.</value>
+  </data>
+  <data name="SF0016" xml:space="preserve">
+    <value>Пустой manifest.</value>
+  </data>
+  <data name="SF0017" xml:space="preserve">
+    <value>Manifest не соответствует версии, продукту или платформе.</value>
+  </data>
+  <data name="SF0018" xml:space="preserve">
+    <value>Некорректная запись manifest.</value>
+  </data>
+  <data name="SF0019" xml:space="preserve">
+    <value>Размер или наличие файла не соответствует manifest.</value>
+  </data>
+  <data name="SF0020" xml:space="preserve">
+    <value>SHA-256 файла не соответствует manifest.</value>
+  </data>
+  <data name="SF0021" xml:space="preserve">
+    <value>Конфликт имён файлов в пакете.</value>
+  </data>
+  <data name="SF0022" xml:space="preserve">
+    <value>Пакет содержит незаявленные файлы или не содержит sandforge.exe.</value>
+  </data>
+  <data name="SF0023" xml:space="preserve">
+    <value>Дублирующееся поле manifest.</value>
+  </data>
+  <data name="SF0024" xml:space="preserve">
+    <value>Небезопасный путь в пакете.</value>
+  </data>
+  <data name="SF0025" xml:space="preserve">
+    <value>Для проверки подписи установите официальный GitHub CLI в Program Files/GitHub CLI и выполните gh auth login.</value>
+  </data>
+  <data name="SF0026" xml:space="preserve">
+    <value>Не удалось запустить проверку attestation.</value>
+  </data>
+  <data name="SF0027" xml:space="preserve">
+    <value>Не подтверждена GitHub attestation официального release workflow. Проверьте GitHub CLI, авторизацию и bundle.</value>
+  </data>
+  <data name="SF0028" xml:space="preserve">
+    <value>Истекло время проверки подписи релиза.</value>
+  </data>
+  <data name="SF0029" xml:space="preserve">
+    <value>Недопустимый размер release metadata или attestation bundle.</value>
+  </data>
+  <data name="SF0030" xml:space="preserve">
+    <value>Release metadata слишком велика.</value>
+  </data>
+  <data name="SF0031" xml:space="preserve">
+    <value>Отсутствует release metadata.</value>
+  </data>
+  <data name="SF0032" xml:space="preserve">
+    <value>Некорректная release metadata.</value>
+  </data>
+  <data name="SF0033" xml:space="preserve">
+    <value>Attestation bundle слишком велик.</value>
+  </data>
+  <data name="SF0034" xml:space="preserve">
+    <value>Архив не соответствует подписанной release metadata.</value>
+  </data>
+  <data name="SF0035" xml:space="preserve">
+    <value>Путь находится за пределами разрешённого каталога.</value>
+  </data>
+  <data name="SF0036" xml:space="preserve">
+    <value>Рабочий каталог не соответствует идентификатору сессии.</value>
+  </data>
+  <data name="SF0037" xml:space="preserve">
+    <value>Символические ссылки и точки повторной обработки запрещены.</value>
+  </data>
+  <data name="SF0038" xml:space="preserve">
+    <value>Превышена общая квота рабочего каталога.</value>
+  </data>
+  <data name="SF0039" xml:space="preserve">
+    <value>Некорректный идентификатор сессии.</value>
+  </data>
+  <data name="SF0040" xml:space="preserve">
+    <value>Сетевой доступ Sandbox включён.</value>
+  </data>
+  <data name="SF0041" xml:space="preserve">
+    <value>Перенаправление буфера обмена включено.</value>
+  </data>
+  <data name="SF0042" xml:space="preserve">
+    <value>Защищённый клиент отключён.</value>
+  </data>
+  <data name="SF0043" xml:space="preserve">
+    <value>Timeout должен быть положительным.</value>
+  </data>
+  <data name="SF0044" xml:space="preserve">
+    <value>Timeout сессии превышает два часа.</value>
+  </data>
+  <data name="SF0045" xml:space="preserve">
+    <value>Package provisioning требует включённой сети Sandbox.</value>
+  </data>
+  <data name="SF0046" xml:space="preserve">
+    <value>Источник package provisioning не поддерживается: {0}.</value>
+  </data>
+  <data name="SF0047" xml:space="preserve">
+    <value>Пакет {0} не закреплён на версии.</value>
+  </data>
+  <data name="SF0048" xml:space="preserve">
+    <value>SHA-256 локального installer будет вычислен автоматически перед запуском.</value>
+  </data>
+  <data name="SF0049" xml:space="preserve">
+    <value>Включён отдельный управляемый cache с записью из guest.</value>
+  </data>
+  <data name="SF0050" xml:space="preserve">
+    <value>Неизвестный тип cache: {0}.</value>
+  </data>
+  <data name="SF0051" xml:space="preserve">
+    <value>Подключение символической ссылки запрещено.</value>
+  </data>
+  <data name="SF0052" xml:space="preserve">
+    <value>Недопустимый или пересекающийся путь подключения в guest.</value>
+  </data>
+  <data name="SF0053" xml:space="preserve">
+    <value>Пересекающиеся host-подключения запрещены.</value>
+  </data>
+  <data name="SF0054" xml:space="preserve">
+    <value>Режим подключения не поддерживается backend.</value>
+  </data>
+  <data name="SF0055" xml:space="preserve">
+    <value>Host-папка видна guest: {0}</value>
+  </data>
+  <data name="SF0056" xml:space="preserve">
+    <value>Host-папка подключена с правом записи: {0}</value>
+  </data>
+  <data name="SF0057" xml:space="preserve">
+    <value>Заблокирован чувствительный путь с правом записи: {0}</value>
+  </data>
+  <data name="SF0058" xml:space="preserve">
+    <value>У целевого файла отсутствует расширение.</value>
+  </data>
+  <data name="SF0059" xml:space="preserve">
+    <value>Политика безопасности: требуется явное подтверждение плана (--allow-risk).</value>
+  </data>
+  <data name="SF0060" xml:space="preserve">
+    <value>Доверие к подписи шаблона отозвано или не подтверждено.</value>
+  </data>
+  <data name="SF0061" xml:space="preserve">
+    <value>Сессия уже используется другим процессом.</value>
+  </data>
+  <data name="SF0062" xml:space="preserve">
+    <value>План уже был выполнен.</value>
+  </data>
+  <data name="SF0063" xml:space="preserve">
+    <value>Управляемый cache занят другой сессией.</value>
+  </data>
+  <data name="SF0064" xml:space="preserve">
+    <value>Каталог подключения отсутствует.</value>
+  </data>
+  <data name="SF0065" xml:space="preserve">
+    <value>Подключение пересекается с каталогом данных SandForge.</value>
+  </data>
+  <data name="SF0066" xml:space="preserve">
+    <value>Рабочий каталог уже существует.</value>
+  </data>
+  <data name="SF0067" xml:space="preserve">
+    <value>Timeout; клиент Sandbox остановлен, workspace сохранён для проверки.</value>
+  </data>
+  <data name="SF0068" xml:space="preserve">
+    <value>Timeout; остановка Sandbox не подтверждена, workspace сохранён.</value>
+  </data>
+  <data name="SF0069" xml:space="preserve">
+    <value>Целевой процесс завершился с кодом {0}.</value>
+  </data>
+  <data name="SF0070" xml:space="preserve">
+    <value>Сбор результатов неполный: ошибка collector или превышена квота.</value>
+  </data>
+  <data name="SF0071" xml:space="preserve">
+    <value>Сессия отменена, клиент остановлен.</value>
+  </data>
+  <data name="SF0072" xml:space="preserve">
+    <value>Сессия отменена; остановка не подтверждена.</value>
+  </data>
+  <data name="SF0073" xml:space="preserve">
+    <value> Остановка не подтверждена.</value>
+  </data>
+  <data name="SF0074" xml:space="preserve">
+    <value>Маркер завершения превышает лимит.</value>
+  </data>
+  <data name="SF0075" xml:space="preserve">
+    <value>Маркер завершения пуст.</value>
+  </data>
+  <data name="SF0076" xml:space="preserve">
+    <value>Маркер завершения не прошёл проверку.</value>
+  </data>
+  <data name="SF0077" xml:space="preserve">
+    <value>Целевой файл не найден.</value>
+  </data>
+  <data name="SF0078" xml:space="preserve">
+    <value>Политика безопасности заблокировала план сессии.</value>
+  </data>
+  <data name="SF0079" xml:space="preserve">
+    <value>Локальный provisioning installer не найден.</value>
+  </data>
+  <data name="SF0080" xml:space="preserve">
+    <value>SHA-256 provisioning installer не совпадает: {0}.</value>
+  </data>
+  <data name="SF0081" xml:space="preserve">
+    <value>SHA-256 должен содержать 64 hex-символа.</value>
+  </data>
+  <data name="SF0082" xml:space="preserve">
+    <value>Процесс Windows Sandbox не найден, маркер завершения отсутствует.</value>
+  </data>
+  <data name="SF0083" xml:space="preserve">
+    <value>Восстановлены частичные результаты; код выхода {0}.</value>
+  </data>
+  <data name="SF0084" xml:space="preserve">
+    <value>Ошибка восстановления: {0}</value>
+  </data>
+  <data name="SF0085" xml:space="preserve">
+    <value>Файл шаблона не найден.</value>
+  </data>
+  <data name="SF0086" xml:space="preserve">
+    <value>Хранилище доверия не настроено.</value>
+  </data>
+  <data name="SF0087" xml:space="preserve">
+    <value>Обнаружен цикл extends/includes: {0}.</value>
+  </data>
+  <data name="SF0088" xml:space="preserve">
+    <value>Для каждого mount требуются source и destination.</value>
+  </data>
+  <data name="SF0089" xml:space="preserve">
+    <value>Для provisioning package требуется id.</value>
+  </data>
+  <data name="SF0090" xml:space="preserve">
+    <value>Для provisioning installer требуется path.</value>
+  </data>
+  <data name="SF0091" xml:space="preserve">
+    <value>Неподдерживаемая версия схемы шаблона: {0}.</value>
+  </data>
+  <data name="SF0092" xml:space="preserve">
+    <value>sandbox.memoryMb должен быть не меньше 1024.</value>
+  </data>
+  <data name="SF0093" xml:space="preserve">
+    <value>session.timeout должен быть положительным.</value>
+  </data>
+  <data name="SF0094" xml:space="preserve">
+    <value>cache.maximumSizeMb должен быть в диапазоне 64–32768.</value>
+  </data>
+  <data name="SF0095" xml:space="preserve">
+    <value>Пустая ссылка extends/includes.</value>
+  </data>
+  <data name="SF0096" xml:space="preserve">
+    <value>extends/includes не может выходить за корень шаблонов.</value>
+  </data>
+  <data name="SF0097" xml:space="preserve">
+    <value>Подключаемый файл шаблона не найден.</value>
+  </data>
+  <data name="SF0098" xml:space="preserve">
+    <value>Недопустимое значение {0}: {1}.</value>
+  </data>
+  <data name="SF0099" xml:space="preserve">
+    <value>{0} должен быть целым числом.</value>
+  </data>
+  <data name="SF0100" xml:space="preserve">
+    <value>{0} должен иметь значение true или false.</value>
+  </data>
+  <data name="SF0101" xml:space="preserve">
+    <value>Недопустимая длительность: {0}.</value>
+  </data>
+  <data name="SF0102" xml:space="preserve">
+    <value>Выходной .sftemplate должен находиться вне корня шаблонов.</value>
+  </data>
+  <data name="SF0103" xml:space="preserve">
+    <value>Превышена квота пакета шаблонов.</value>
+  </data>
+  <data name="SF0104" xml:space="preserve">
+    <value>Точка входа отсутствует или имена файлов конфликтуют.</value>
+  </data>
+  <data name="SF0105" xml:space="preserve">
+    <value>Требуется пароль ключа.</value>
+  </data>
+  <data name="SF0106" xml:space="preserve">
+    <value>Пакет шаблона отклонён: {0}. {1}</value>
+  </data>
+  <data name="SF0107" xml:space="preserve">
+    <value>Локальные provisioning installers в подписанных пакетах не поддерживаются.</value>
+  </data>
+  <data name="SF0108" xml:space="preserve">
+    <value>Пакет шаблона отклонён: </value>
+  </data>
+  <data name="SF0109" xml:space="preserve">
+    <value>Пакет шаблона слишком большой.</value>
+  </data>
+  <data name="SF0110" xml:space="preserve">
+    <value>Некорректный manifest шаблона.</value>
+  </data>
+  <data name="SF0111" xml:space="preserve">
+    <value>Пустая запись manifest.</value>
+  </data>
+  <data name="SF0112" xml:space="preserve">
+    <value>Некорректная запись manifest шаблона.</value>
+  </data>
+  <data name="SF0113" xml:space="preserve">
+    <value>Файл шаблона изменён.</value>
+  </data>
+  <data name="SF0114" xml:space="preserve">
+    <value>Точка входа не объявлена.</value>
+  </data>
+  <data name="SF0115" xml:space="preserve">
+    <value>Пакет содержит незаявленные файлы.</value>
+  </data>
+  <data name="SF0116" xml:space="preserve">
+    <value>Подпись отсутствует.</value>
+  </data>
+  <data name="SF0117" xml:space="preserve">
+    <value>Неподдерживаемая подпись.</value>
+  </data>
+  <data name="SF0118" xml:space="preserve">
+    <value>Подпись шаблона недействительна.</value>
+  </data>
+  <data name="SF0119" xml:space="preserve">
+    <value>Целостность подписи подтверждена; доверие определяется локальным хранилищем.</value>
+  </data>
+  <data name="SF0120" xml:space="preserve">
+    <value>Пустой JSON.</value>
+  </data>
+  <data name="SF0121" xml:space="preserve">
+    <value>Пакет шаблона может содержать только YAML.</value>
+  </data>
+  <data name="SF0122" xml:space="preserve">
+    <value>Отсутствующий или слишком большой JSON пакета.</value>
+  </data>
+  <data name="SF0123" xml:space="preserve">
+    <value>Поддерживаются только ключи ECDSA P-256.</value>
+  </data>
+  <data name="SF0124" xml:space="preserve">
+    <value>Пароль ключа должен содержать минимум 12 символов.</value>
+  </data>
+  <data name="SF0125" xml:space="preserve">
+    <value>Файл ключа уже существует.</value>
+  </data>
+  <data name="SF0126" xml:space="preserve">
+    <value>Отпечаток публичного ключа не совпадает.</value>
+  </data>
+  <data name="SF0127" xml:space="preserve">
+    <value>Отозванный ключ не может стать доверенным. Создайте новый ключ.</value>
+  </data>
+  <data name="SF0128" xml:space="preserve">
+    <value>Хранилище ключей слишком большое.</value>
+  </data>
+  <data name="SF0129" xml:space="preserve">
+    <value>Повреждено хранилище ключей.</value>
+  </data>
+  <data name="SF0130" xml:space="preserve">
+    <value>Отпечаток должен содержать 64 hex-символа.</value>
+  </data>
+  <data name="SF0131" xml:space="preserve">
+    <value>Канал обновлений должен быть stable или preview.</value>
+  </data>
+  <data name="SF0132" xml:space="preserve">
+    <value>Интервал проверки обновлений должен быть от 1 до 720 часов.</value>
+  </data>
+  <data name="SF0133" xml:space="preserve">
+    <value>Repository обновлений должен иметь формат owner/name.</value>
+  </data>
+  <data name="SF0134" xml:space="preserve">
+    <value>Обновления разрешены только из официального репозитория Onmaynec/SandForge.</value>
+  </data>
+  <data name="SF0135" xml:space="preserve">
+    <value>GitHub вернул HTTP {0}.</value>
+  </data>
+  <data name="SF0136" xml:space="preserve">
+    <value>Подходящие GitHub Releases не найдены.</value>
+  </data>
+  <data name="SF0137" xml:space="preserve">
+    <value>Доступна версия {0}.</value>
+  </data>
+  <data name="SF0138" xml:space="preserve">
+    <value>Установлена актуальная версия {0}.</value>
+  </data>
+  <data name="SF0139" xml:space="preserve">
+    <value>Релиз {0} не содержит package, SHA-256, release metadata или attestation bundle.</value>
+  </data>
+  <data name="SF0140" xml:space="preserve">
+    <value>Автообновление package поддерживается только на Windows.</value>
+  </data>
+  <data name="SF0141" xml:space="preserve">
+    <value>Нет подготовленного обновления.</value>
+  </data>
+  <data name="SF0142" xml:space="preserve">
+    <value>Команда update install доступна только в опубликованной win-x64 сборке.</value>
+  </data>
+  <data name="SF0143" xml:space="preserve">
+    <value>Недопустимая версия обновления.</value>
+  </data>
+  <data name="SF0144" xml:space="preserve">
+    <value>Обновление уже выполняется или требует восстановления.</value>
+  </data>
+  <data name="SF0145" xml:space="preserve">
+    <value>Файл SHA-256 слишком большой.</value>
+  </data>
+  <data name="SF0146" xml:space="preserve">
+    <value>SHA-256 обновления не совпадает. Ожидался {0}, получен {1}.</value>
+  </data>
+  <data name="SF0147" xml:space="preserve">
+    <value>Package обновления не содержит sandforge.exe.</value>
+  </data>
+  <data name="SF0148" xml:space="preserve">
+    <value>Не удалось запустить процесс обновления.</value>
+  </data>
+  <data name="SF0149" xml:space="preserve">
+    <value>Обновление до {0} подготовлено и будет применено после завершения SandForge.</value>
+  </data>
+  <data name="SF0150" xml:space="preserve">
+    <value>Пакет слишком большой.</value>
+  </data>
+  <data name="SF0151" xml:space="preserve">
+    <value>Файл SHA-256 релиза имеет неверный формат.</value>
+  </data>
+  <data name="SF0152" xml:space="preserve">
+    <value>URL не соответствует официальному артефакту релиза.</value>
+  </data>
+  <data name="SF0153" xml:space="preserve">
+    <value>URL обновления должен использовать HTTPS.</value>
+  </data>
+  <data name="SF0154" xml:space="preserve">
+    <value>URL обновления ведёт на недоверенный host.</value>
+  </data>
+  <data name="SF0155" xml:space="preserve">
+    <value>Рабочий каталог сессии уже существует.</value>
+  </data>
+  <data name="SF0156" xml:space="preserve">
+    <value>Превышена квота входных файлов сессии.</value>
+  </data>
+  <data name="SF0157" xml:space="preserve">
+    <value>Содержимое входного файла изменилось после утверждения плана.</value>
+  </data>
+  <data name="SF0158" xml:space="preserve">
+    <value>Скопированный целевой файл отсутствует.</value>
+  </data>
+  <data name="SF0159" xml:space="preserve">
+    <value>SandForge требуется Windows 10 или Windows 11.</value>
+  </data>
+  <data name="SF0160" xml:space="preserve">
+    <value>Требуется 64-разрядная Windows.</value>
+  </data>
+  <data name="SF0161" xml:space="preserve">
+    <value>Windows Sandbox доступна.</value>
+  </data>
+  <data name="SF0162" xml:space="preserve">
+    <value>DISM не найден; доступность Windows Sandbox проверить не удалось.</value>
+  </data>
+  <data name="SF0163" xml:space="preserve">
+    <value>Не удалось запустить DISM.</value>
+  </data>
+  <data name="SF0164" xml:space="preserve">
+    <value>Компонент Windows Sandbox включён.</value>
+  </data>
+  <data name="SF0165" xml:space="preserve">
+    <value>Компонент Windows Sandbox отключён или не поддерживается.</value>
+  </data>
+  <data name="SF0166" xml:space="preserve">
+    <value>Файл конфигурации Sandbox не найден.</value>
+  </data>
+  <data name="SF0167" xml:space="preserve">
+    <value>Windows не запустила конфигурацию .wsb.</value>
+  </data>
+  <data name="SF0168" xml:space="preserve">
+    <value>Sandbox запущена, принадлежность процесса не подтверждена.</value>
+  </data>
+  <data name="SF0169" xml:space="preserve">
+    <value>Не удалось зарегистрировать процесс Sandbox.</value>
+  </data>
+  <data name="SF0170" xml:space="preserve">
+    <value>Windows Sandbox запущена.</value>
+  </data>
+  <data name="SF0171" xml:space="preserve">
+    <value>Политика безопасности: подтвердите ослабление изоляции параметром --allow-risk.</value>
+  </data>
+  <data name="SF0172" xml:space="preserve">
+    <value>Пароли не совпадают.</value>
+  </data>
+  <data name="SF0173" xml:space="preserve">
+    <value>Ввод пароля ключа требует интерактивного терминала.</value>
+  </data>
+  <data name="Guest_WingetMissing" xml:space="preserve">
+    <value>winget.exe не найден</value>
+  </data>
+  <data name="Guest_InstallerMissing" xml:space="preserve">
+    <value>Файл установщика не найден</value>
+  </data>
+  <data name="Guest_HashMismatch" xml:space="preserve">
+    <value>SHA-256 не совпадает</value>
+  </data>
+  <data name="Guest_Timeout" xml:space="preserve">
+    <value>Время ожидания: {0} с</value>
+  </data>
+  <data name="Update_SelfCheck" xml:space="preserve">
+    <value>Новая версия не прошла проверку номера версии.</value>
+  </data>
+  <data name="Trust_Preview" xml:space="preserve">
+    <value>Точка входа: {0}; превью YAML (экранировано): {1}</value>
+  </data>
+  <data name="Trust_Truncated" xml:space="preserve">
+    <value> (сокращено)</value>
+  </data>
+  <data name="Contract_FileMissing" xml:space="preserve">
+    <value>Файл не найден: {0}</value>
+  </data>
+  <data name="Contract_NotDetected" xml:space="preserve">
+    <value>Не удалось определить контракт. Укажите --contract &lt;id&gt;.</value>
+  </data>
+  <data name="Contract_Unknown" xml:space="preserve">
+    <value>Неизвестный контракт: {0}.</value>
+  </data>
+  <data name="Contract_DeprecatedTemplate" xml:space="preserve">
+    <value>Версия схемы {0} устарела; используйте версию {1}.</value>
+  </data>
+  <data name="Contract_Root" xml:space="preserve">
+    <value>Корнем документа должен быть JSON-объект.</value>
+  </data>
+  <data name="Contract_VersionRequired" xml:space="preserve">
+    <value>Требуется корректное поле schemaVersion.</value>
+  </data>
+  <data name="Contract_Unsupported" xml:space="preserve">
+    <value>Неподдерживаемая версия схемы {0}: {1}; поддерживаются: {2}.</value>
+  </data>
+  <data name="Contract_Deprecated" xml:space="preserve">
+    <value>Версия схемы {0} устарела; используйте версию {1}.</value>
+  </data>
+  <data name="Contract_FilesRequired" xml:space="preserve">
+    <value>files должен быть непустым массивом.</value>
+  </data>
+  <data name="Contract_FileObject" xml:space="preserve">
+    <value>Запись файла должна быть объектом.</value>
+  </data>
+  <data name="Contract_NoValidator" xml:space="preserve">
+    <value>Для контракта {0} не зарегистрирован валидатор.</value>
+  </data>
+  <data name="Contract_UiLanguage" xml:space="preserve">
+    <value>ui.language должен иметь значение ru, en или auto.</value>
+  </data>
+  <data name="Contract_ReportLanguage" xml:space="preserve">
+    <value>language должен иметь значение ru или en.</value>
+  </data>
+  <data name="Contract_FilesArray" xml:space="preserve">
+    <value>files должен быть массивом.</value>
+  </data>
+  <data name="Contract_IndexedFile" xml:space="preserve">
+    <value>files[{0}] должен быть объектом.</value>
+  </data>
+  <data name="Contract_RelativePath" xml:space="preserve">
+    <value>files[{0}].path должен быть относительным и не содержать .. .</value>
+  </data>
+  <data name="Contract_Hash" xml:space="preserve">
+    <value>files[{0}].sha256 должен содержать 64 hex-символа.</value>
+  </data>
+  <data name="Contract_Object" xml:space="preserve">
+    <value>{0}{1} должен быть объектом.</value>
+  </data>
+  <data name="Contract_String" xml:space="preserve">
+    <value>{0}{1} должен быть непустой строкой.</value>
+  </data>
+  <data name="Contract_Integer" xml:space="preserve">
+    <value>{0}{1} должен быть целым числом.</value>
+  </data>
+  <data name="Migration_Usage" xml:space="preserve">
+    <value>Использование: sandforge schema migrate &lt;исходник&gt; --contract template|config|report --output &lt;новый-файл&gt;</value>
+  </data>
+  <data name="Migration_Unsupported" xml:space="preserve">
+    <value>Для контракта {0} миграция недоступна.</value>
+  </data>
+  <data name="Migration_Source" xml:space="preserve">
+    <value>Исходный документ не прошёл проверку: {0}</value>
+  </data>
+  <data name="Migration_Destination" xml:space="preserve">
+    <value>Результат миграции не прошёл проверку: {0}</value>
+  </data>
+  <data name="Migration_Version" xml:space="preserve">
+    <value>Поддерживается только миграция устаревшей версии; обнаружена {0}.</value>
+  </data>
+  <data name="Migration_OutputExists" xml:space="preserve">
+    <value>Выходной файл уже существует. Исходник не изменён.</value>
+  </data>
+  <data name="Migration_MaxBytes" xml:space="preserve">
+    <value>Документ превышает лимит миграции 16 MiB.</value>
+  </data>
+  <data name="Migration_YamlLocation" xml:space="preserve">
+    <value>Сохраните мигрированный YAML в том же каталоге (для сохранения extends/includes).</value>
+  </data>
+  <data name="Migration_YamlVersion" xml:space="preserve">
+    <value>Неоднозначное объявление schemaVersion в YAML.</value>
+  </data>
+  <data name="Migration_LegacyReport" xml:space="preserve">
+    <value>Некорректный исторический отчёт.</value>
+  </data>
+  <data name="Migration_ConfigVersion" xml:space="preserve">
+    <value>Неподдерживаемая версия конфигурации. Используйте schema migrate для устаревшего формата.</value>
+  </data>
+  <data name="Migration_Done" xml:space="preserve">
+    <value>Миграция завершена: {0} → {1}; результат: {2}. Исходник сохранён.</value>
+  </data>
+  <data name="Db_History" xml:space="preserve">
+    <value>Неподдерживаемая или непоследовательная история миграций SQLite. Не открывайте эту базу старой версией SandForge.</value>
+  </data>
+  <data name="Db_Unknown" xml:space="preserve">
+    <value>В базе обнаружены неизвестные таблицы без истории миграций.</value>
+  </data>
+  <data name="Db_LegacyLarge" xml:space="preserve">
+    <value>Старый индекс сессий превышает лимит 64 MiB.</value>
+  </data>
+  <data name="Db_LegacyInvalid" xml:space="preserve">
+    <value>Старый индекс сессий повреждён или содержит дублирующиеся идентификаторы. Исходник сохранён.</value>
+  </data>
+  <data name="Db_LegacyChanged" xml:space="preserve">
+    <value>Старый индекс изменился после импорта. Сохраните оба источника; повторный импорт заблокирован.</value>
+  </data>
+  <data name="Db_ForeignKeys" xml:space="preserve">
+    <value>Проверка внешних ключей SQLite не пройдена.</value>
+  </data>
+  <data name="Report_Trust" xml:space="preserve">
+    <value>Доверие к шаблону</value>
+  </data>
+  <data name="Report_TrustLocal" xml:space="preserve">
+    <value>Локальный/старый YAML (без подписи)</value>
+  </data>
+  <data name="Trust_Fingerprint" xml:space="preserve">
+    <value>Отпечаток</value>
+  </data>
+  <data name="Trust_InspectPrompt" xml:space="preserve">
+    <value>Проверить .sftemplate (Enter — назад; добавление/отзыв через CLI):</value>
+  </data>
+  <data name="Trust_KeyPassword" xml:space="preserve">
+    <value>Пароль ключа: </value>
+  </data>
+  <data name="Trust_Password" xml:space="preserve">
+    <value>Пароль (не менее 12 символов): </value>
+  </data>
+  <data name="Trust_RepeatPassword" xml:space="preserve">
+    <value>Повторите пароль: </value>
+  </data>
+  <data name="Trust_Created" xml:space="preserve">
+    <value>Создано: {0}</value>
+  </data>
+  <data name="Update_AutoCheck" xml:space="preserve">
+    <value>Автопроверка</value>
+  </data>
+  <data name="Update_AutoApply" xml:space="preserve">
+    <value>Автоустановка</value>
+  </data>
+  <data name="Update_Channel" xml:space="preserve">
+    <value>Канал</value>
+  </data>
+  <data name="Update_Repository" xml:space="preserve">
+    <value>Репозиторий</value>
+  </data>
+  <data name="Update_Interval" xml:space="preserve">
+    <value>Интервал</value>
+  </data>
+  <data name="Update_InstallPrompt" xml:space="preserve">
+    <value>Установить SandForge {0}? [y/N] </value>
+  </data>
+  <data name="Update_AutoRejected" xml:space="preserve">
+    <value>Автообновление отклонено: {0}</value>
+  </data>
+  <data name="Guest_CollectorFailure" xml:space="preserve">
+    <value>Ошибка коллектора: {0}</value>
+  </data>
+  <data name="Guest_ProcessFailure" xml:space="preserve">
+    <value>Ошибка процесса: {0}</value>
+  </data>
+  <data name="Guest_BootstrapFailure" xml:space="preserve">
+    <value>Ошибка запуска: {0}</value>
+  </data>
+</root>

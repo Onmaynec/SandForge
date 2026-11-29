@@ -18,7 +18,7 @@ public sealed class WorkspaceManager : IWorkspaceManager
         Directory.CreateDirectory(sessionsRoot);
         string root = Path.Combine(sessionsRoot, plan.SessionId);
         SafePaths.RequireInside(sessionsRoot, root);
-        if (Directory.Exists(root)) throw new InvalidDataException("Рабочий каталог сессии уже существует.");
+        if (Directory.Exists(root)) throw new InvalidDataException(DiagnosticText.Get("SF0155"));
 
         var workspace = new SessionWorkspace
         {
@@ -59,14 +59,14 @@ public sealed class WorkspaceManager : IWorkspaceManager
         SafePaths.RejectReparsePoints(source);
         SafePaths.RejectReparsePoints(destination);
         await using FileStream input = new(source, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (input.Length > remaining) throw new InvalidDataException("Превышена квота входных файлов сессии.");
+        if (input.Length > remaining) throw new InvalidDataException(DiagnosticText.Get("SF0156"));
         await using FileStream output = new(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous);
         byte[] buffer = new byte[81920];
         long count = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
         {
-            if (read > remaining - count) throw new InvalidDataException("Превышена квота входных файлов сессии.");
+            if (read > remaining - count) throw new InvalidDataException(DiagnosticText.Get("SF0156"));
             await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             count += read;
         }
@@ -74,7 +74,7 @@ public sealed class WorkspaceManager : IWorkspaceManager
         output.Position = 0;
         string actual = Convert.ToHexString(await SHA256.HashDataAsync(output, cancellationToken));
         if (!actual.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Содержимое входного файла изменилось после утверждения плана.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0157"));
         return count;
     }
 
