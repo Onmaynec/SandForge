@@ -4,9 +4,9 @@
 
 The primary project documentation is maintained in Russian: [README.md](README.md).
 
-SandForge `0.5.1` is a .NET 8 manager for reproducible Windows Sandbox sessions. It includes a keyboard-first Spectre.Console TUI, security-plan preview, safe templates, SHA-256 verification, SQLite history, installer before/after collectors, recovery, managed cache, GitHub Release updates, offline reports and explicit compatibility contracts for public file formats.
+SandForge `0.6.0` is a .NET 8 manager for reproducible Windows Sandbox sessions. It includes a keyboard-first Spectre.Console TUI, security-plan preview, safe templates, SHA-256 verification, SQLite history, installer before/after collectors, recovery, managed cache, GitHub Release updates, offline reports and explicit compatibility contracts for public file formats.
 
-The stable Windows x64 package is available in [GitHub Release v0.5.1](../../releases/tag/v0.5.1) together with a SHA-256 checksum.
+The stable Windows x64 package is available in [GitHub Release v0.6.0](../../releases/tag/v0.6.0) together with a SHA-256 checksum, signed release metadata and a Sigstore bundle. See [trust model](docs/TRUST.md) for verification and template signing.
 
 ```powershell
 sandforge
@@ -28,7 +28,7 @@ sandforge recover
 sandforge cleanup --dry-run --older-than 30d
 ```
 
-SandForge 0.5.1 registers versioned contracts for templates, configuration, JSON reports, completion markers and portable package manifests. Unsupported schema versions are rejected before execution or import.
+SandForge 0.6.0 registers versioned contracts for templates, configuration, JSON reports, completion markers and portable package manifests. Unsupported schema versions are rejected before execution or import.
 
 Set the UI language in `sandforge.json`:
 

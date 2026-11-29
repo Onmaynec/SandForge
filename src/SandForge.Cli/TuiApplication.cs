@@ -85,6 +85,7 @@ internal sealed class TuiApplication
                     case TuiAction.Recovery: await ShowRecoveryAsync(cancellationToken); break;
                     case TuiAction.Cleanup: await ShowCleanupAsync(cancellationToken); break;
                     case TuiAction.Cache: await ShowCacheAsync(cancellationToken); break;
+                    case TuiAction.Trust: ShowTrust(); break;
                     case TuiAction.Updates: await ShowUpdatesAsync(cancellationToken); break;
                 }
             }
@@ -96,6 +97,17 @@ internal sealed class TuiApplication
             }
             Pause();
         }
+    }
+
+    private void ShowTrust()
+    {
+        var store = new TemplateTrustStore(_dataDirectory);
+        foreach (TrustedTemplateKey key in store.List()) AnsiConsole.WriteLine($"{key.Status} {key.Fingerprint}");
+        AnsiConsole.WriteLine("Inspect .sftemplate (empty to return; trust add/revoke in CLI):");
+        string? path = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        TemplateTrustInfo result = new TemplatePackageService(store).Inspect(path.Trim('"'));
+        AnsiConsole.WriteLine($"{result.Status} {result.Fingerprint} — {result.Message}");
     }
 
     private async Task RenderDashboardAsync(CancellationToken cancellationToken)
@@ -196,6 +208,8 @@ internal sealed class TuiApplication
         table.Title = new TableTitle(_text["Security_Title"]);
         table.AddColumn(_text["Security_Title"]);
         table.AddColumn("Value");
+        table.AddRow("Template trust", Markup.Escape(plan.TemplateTrust?.Status.ToString() ?? "Local YAML (no signature)"));
+        if (plan.TemplateTrust?.Fingerprint is string fingerprint) table.AddRow("Fingerprint", Markup.Escape(fingerprint));
         table.AddRow(_text["Security_Risk"], RiskMarkup(plan.Security.Risk));
         table.AddRow(_text["Security_Network"], Markup.Escape(_text.Network(plan.Sandbox.Network)));
         table.AddRow(_text["Security_Clipboard"], Markup.Escape(_text.Clipboard(plan.Sandbox.Clipboard)));
@@ -416,8 +430,9 @@ internal sealed class TuiApplication
         foreach (string root in TemplateRoots())
         {
             if (!Directory.Exists(root)) continue;
-            foreach (string path in Directory.EnumerateFiles(root, "sandforge.yaml", SearchOption.AllDirectories))
-                paths.Add(Path.GetFullPath(path));
+            foreach (string path in SafePaths.EnumerateFiles(root))
+                if (Path.GetFileName(path).Equals("sandforge.yaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(TemplatePackageService.Extension, StringComparison.OrdinalIgnoreCase))
+                    paths.Add(Path.GetFullPath(path));
         }
 
         var choices = new List<TemplateChoice>();
@@ -460,6 +475,7 @@ internal sealed class TuiApplication
         TuiAction.Recovery => _text["Menu_Recovery"],
         TuiAction.Cleanup => _text["Menu_Cleanup"],
         TuiAction.Cache => _text["Menu_Cache"],
+        TuiAction.Trust => _text["Menu_Trust"],
         TuiAction.Updates => _text["Menu_Updates"],
         _ => _text["Menu_Exit"]
     };
@@ -516,7 +532,7 @@ internal sealed class TuiApplication
         Console.ReadLine();
     }
 
-    private enum TuiAction { Run, TestInstaller, Sessions, Recovery, Cleanup, Cache, Updates, Exit }
+    private enum TuiAction { Run, TestInstaller, Sessions, Recovery, Cleanup, Cache, Trust, Updates, Exit }
     private enum SessionAction { View, Json, Html, Delete, Back }
     private enum CacheAction { Clean, Back }
     private enum UpdateAction { Check, Install, Back }

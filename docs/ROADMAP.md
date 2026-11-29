@@ -1,6 +1,6 @@
 # 🗺️ Roadmap SandForge
 
-Актуальная стабильная версия: **`0.5.1`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
+Актуальная стабильная версия: **`0.6.0`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
 
 ## ✅ 0.1.0-alpha — Безопасный сквозной сценарий
 
@@ -67,14 +67,14 @@
 - [x] регрессионные тесты, универсальный workflow публикации.
 - [ ] ручная приёмка остановки и восстановления на реальной Windows Sandbox.
 
-## 🚧 0.6.0 — Trust model и подписи
+## ✅ 0.6.0 — Trust model и подписи
 
 - [x] автоматическая публикация ZIP и SHA-256 checksum;
-- [ ] подписанный manifest для `.sftemplate`;
-- [ ] fingerprint автора/издателя;
-- [ ] статусы `Trusted`, `Modified`, `Untrusted`, `Unsigned`;
-- [ ] безопасный просмотр неподписанного package без выполнения;
-- [ ] подпись release metadata и документация trust model.
+- [x] подписанный manifest для `.sftemplate`;
+- [x] fingerprint автора/издателя;
+- [x] статусы `Trusted`, `Modified`, `Untrusted`, `Unsigned`;
+- [x] безопасный просмотр неподписанного package без выполнения;
+- [x] подпись release metadata и документация trust model.
 
 Задача: [#15 — Добавить подпись шаблонов и релизов](https://github.com/Onmaynec/SandForge/issues/15).
 
@@ -88,7 +88,7 @@
 
 ## Порядок работ
 
-1. `0.6.0`: trust model и подписи;
+1. `0.6.0`: trust model и подписи — реализовано;
 2. завершение локализации Core/guest;
 3. стабильные schema migrations и расширенные legacy fixtures;
 4. Collector SDK и backend abstraction;

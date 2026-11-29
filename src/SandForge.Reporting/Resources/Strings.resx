@@ -21,6 +21,14 @@
   sandforge cleanup [--dry-run] [--older-than 30d] [--orphaned]
   sandforge cache list
   sandforge cache clean [тип] [--dry-run]
+  sandforge trust keygen &lt;private.pem&gt; &lt;public.pem&gt;
+  sandforge trust fingerprint &lt;public.pem&gt;
+  sandforge trust add &lt;public.pem&gt; --fingerprint &lt;sha256&gt;
+  sandforge trust list
+  sandforge trust revoke &lt;sha256&gt;
+  sandforge template pack &lt;root&gt; &lt;entry.yaml&gt; &lt;out.sftemplate&gt; [--key &lt;private.pem&gt;]
+  sandforge template inspect &lt;package&gt;
+  sandforge update verify-release &lt;zip&gt; &lt;release.json&gt; &lt;bundle.jsonl&gt;
   sandforge update check
   sandforge update install [--yes]
   sandforge update auto on|off [--apply]
@@ -41,6 +49,7 @@
   <data name="Menu_Recovery" xml:space="preserve"><value>Восстановление</value></data>
   <data name="Menu_Cleanup" xml:space="preserve"><value>Очистка</value></data>
   <data name="Menu_Cache" xml:space="preserve"><value>Managed cache</value></data>
+  <data name="Menu_Trust" xml:space="preserve"><value>Доверие к шаблонам</value></data>
   <data name="Menu_Updates" xml:space="preserve"><value>Обновления</value></data>
   <data name="Menu_Exit" xml:space="preserve"><value>Выход</value></data>
   <data name="Prompt_TargetPath" xml:space="preserve"><value>Путь к целевому файлу:</value></data>

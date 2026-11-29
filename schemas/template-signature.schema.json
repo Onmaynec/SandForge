@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandforge.dev/schemas/template-signature/v1.json",
+  "title": "SandForge template-signature v1",
+  "x-sandforge-contract": {
+    "id": "template-signature",
+    "currentVersion": 1,
+    "supportedVersions": [
+      1
+    ],
+    "deprecatedVersions": []
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "algorithm",
+    "fingerprint",
+    "publicKey",
+    "signatureValue"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "algorithm": {
+      "const": "ECDSA-P256-SHA256"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[A-F0-9]{64}$"
+    },
+    "publicKey": {
+      "type": "string",
+      "contentEncoding": "base64"
+    },
+    "signatureValue": {
+      "type": "string",
+      "contentEncoding": "base64"
+    }
+  }
+}

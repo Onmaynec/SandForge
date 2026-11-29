@@ -7,7 +7,7 @@ namespace SandForge.Core;
 /// scalar fields and lists, never executes YAML tags, and resolves extends/includes inside a
 /// trusted template root with cycle and traversal protection.
 /// </summary>
-public sealed class TemplateEngine : ITemplateEngine
+public sealed class TemplateEngine(TemplatePackageService? packages = null) : ITemplateEngine
 {
     public async Task<TemplateDefinition> LoadAsync(string path, CancellationToken cancellationToken)
     {
@@ -15,7 +15,13 @@ public sealed class TemplateEngine : ITemplateEngine
         string fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath)) throw new FileNotFoundException("Файл шаблона не найден.", fullPath);
 
-        string root = FindTemplateRoot(fullPath);
+        if (fullPath.EndsWith(TemplatePackageService.Extension, StringComparison.OrdinalIgnoreCase))
+            return await (packages ?? throw new InvalidDataException("Хранилище доверия не настроено.")).LoadAsync(fullPath, this, cancellationToken);
+        return await LoadYamlAsync(fullPath, FindTemplateRoot(fullPath), cancellationToken);
+    }
+
+    internal async Task<TemplateDefinition> LoadYamlAsync(string fullPath, string root, CancellationToken cancellationToken)
+    {
         var stack = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sources = new List<string>();
         TemplatePatch patch = await LoadPatchAsync(fullPath, root, stack, sources, cancellationToken);
@@ -416,9 +422,8 @@ public sealed class TemplateEngine : ITemplateEngine
 
     private static string EnsureInside(string root, string candidate)
     {
-        string normalizedRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         string normalizedCandidate = Path.GetFullPath(candidate);
-        if (!normalizedCandidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        if (!SafePaths.IsInside(root, normalizedCandidate))
             throw new InvalidDataException("extends/includes не может выходить за корень шаблонов.");
         if (!File.Exists(normalizedCandidate)) throw new FileNotFoundException("Подключаемый файл шаблона не найден.", normalizedCandidate);
         return normalizedCandidate;

@@ -11,11 +11,11 @@ public static class PackageVerifier
     public const long MaximumPackageBytes = 2L * 1024 * 1024 * 1024;
     public const int MaximumEntries = 20000;
 
-    public static void Extract(string archivePath, string destination)
+    public static void Extract(string archivePath, string destination, long maximumBytes = MaximumPackageBytes, int maximumEntries = MaximumEntries)
     {
         SafePaths.RejectReparsePoints(destination);
         using ZipArchive archive = ZipFile.OpenRead(archivePath);
-        if (archive.Entries.Count > MaximumEntries) throw new InvalidDataException("Слишком много записей в пакете.");
+        if (archive.Entries.Count > maximumEntries) throw new InvalidDataException("Слишком много записей в пакете.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long total = 0;
         foreach (ZipArchiveEntry entry in archive.Entries)
@@ -34,7 +34,7 @@ public static class PackageVerifier
                 Directory.CreateDirectory(target);
                 continue;
             }
-            if (entry.Length > MaximumPackageBytes - total) throw new InvalidDataException("Превышена квота распаковки.");
+            if (entry.Length > maximumBytes - total) throw new InvalidDataException("Превышена квота распаковки.");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using Stream input = entry.Open();
             using FileStream output = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -43,7 +43,7 @@ public static class PackageVerifier
             int read;
             while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
             {
-                if (read > entry.Length - copied || read > MaximumPackageBytes - total)
+                if (read > entry.Length - copied || read > maximumBytes - total)
                     throw new InvalidDataException("Размер записи архива не совпадает с объявленным.");
                 output.Write(buffer, 0, read);
                 copied += read;
@@ -99,7 +99,7 @@ public static class PackageVerifier
             throw new InvalidDataException("Пакет содержит незаявленные файлы или не содержит sandforge.exe.");
     }
 
-    private static void RejectDuplicateProperties(JsonElement value)
+    internal static void RejectDuplicateProperties(JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -114,7 +114,7 @@ public static class PackageVerifier
             foreach (JsonElement item in value.EnumerateArray()) RejectDuplicateProperties(item);
     }
 
-    private static string NormalizePath(string path)
+    internal static string NormalizePath(string path)
     {
         string normalized = path.Replace('\\', '/');
         string[] parts = normalized.Split('/');

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandforge.dev/schemas/release-metadata/v1.json",
+  "title": "SandForge release-metadata v1",
+  "x-sandforge-contract": {
+    "id": "release-metadata",
+    "currentVersion": 1,
+    "supportedVersions": [
+      1
+    ],
+    "deprecatedVersions": []
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "product",
+    "repository",
+    "version",
+    "commit",
+    "runtimeIdentifier",
+    "artifact",
+    "size",
+    "sha256"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "product": {
+      "const": "SandForge"
+    },
+    "repository": {
+      "const": "Onmaynec/SandForge"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{40}$"
+    },
+    "runtimeIdentifier": {
+      "const": "win-x64"
+    },
+    "artifact": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483648
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{64}$"
+    }
+  }
+}

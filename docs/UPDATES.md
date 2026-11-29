@@ -1,6 +1,6 @@
 # 🔄 Обновления SandForge через GitHub
 
-SandForge `0.5.1` использует GitHub Releases как канал доставки опубликованных win-x64 сборок. Текущий стабильный релиз: [v0.5.1](https://github.com/Onmaynec/SandForge/releases/tag/v0.5.1).
+SandForge `0.6.0` использует GitHub Releases как канал доставки опубликованных win-x64 сборок. Текущий стабильный релиз: [v0.6.0](https://github.com/Onmaynec/SandForge/releases/tag/v0.6.0).
 
 ## Команды
 
@@ -20,10 +20,12 @@ sandforge update channel preview
 
 ## Assets стабильного релиза
 
-Для версии `0.5.1` публикуются:
+Для версии `0.6.0` публикуются:
 
-- `SandForge-0.5.1-win-x64.zip`;
-- `SandForge-0.5.1-win-x64.zip.sha256`.
+- `SandForge-0.6.0-win-x64.zip`;
+- `SandForge-0.6.0-win-x64.zip.sha256`;
+- SandForge-0.6.0-win-x64.zip.release.json;
+- SandForge-0.6.0-win-x64.zip.bundle.jsonl.
 
 Внутри ZIP находится `manifest.json` с версией продукта, runtime identifier, относительными путями, размерами и SHA-256 payload-файлов.
 
@@ -31,9 +33,9 @@ sandforge update channel preview
 
 1. SandForge запрашивает Releases только по HTTPS через GitHub API.
 2. Выбирается подходящий release канала `stable` или `preview`.
-3. Требуются два assets: `SandForge-<version>-win-x64.zip` и соответствующий `.sha256`.
+3. Требуются четыре assets: ZIP, checksum, release metadata и attestation bundle.
 4. ZIP принимается только с `github.com` или `*.githubusercontent.com`.
-5. SHA-256 вычисляется локально до распаковки.
+5. GitHub attestation проверяется до распаковки; SHA-256 и размер сверяются с подписанной metadata и checksum.
 6. Каждый путь ZIP проверяется на выход за staging-каталог.
 7. Updater сверяет полное множество файлов с manifest, размеры, SHA-256, версию, продукт и платформу. Дубли, незаявленные файлы, ссылки и опасные имена блокируются.
 8. Текущая установка копируется в backup.
@@ -42,11 +44,11 @@ sandforge update channel preview
 11. При ошибке удаляются файлы неудачной установки и восстанавливается исходная копия из backup. Параллельные обновления блокируются `updates/update.lock`.
 
 > [!IMPORTANT]
-> SHA-256 и manifest подтверждают целостность только при получении через доверенный канал. Криптографическая подпись и trust-chain validation запланированы для `0.6.0` в [issue #15](https://github.com/Onmaynec/SandForge/issues/15).
+> Для автообновления нужен официальный GitHub CLI в Program Files/GitHub CLI; при ошибке подписи установка запрещена. См. [модель доверия](TRUST.md).
 
 ## Пользовательские данные
 
-Обновление заменяет только файлы установленной программы. Каталог portable `data`, внешний каталог данных и существующий `sandforge.json` сохраняются. При аварийном отключении в процессе замены lock и backup остаются: закройте процессы SandForge, проверьте состояние установки и backup (путь транзакции указан в lock), восстановите файлы программы при необходимости, не удаляя данные, и только затем снимите lock. Для перехода с 0.5.0 рекомендуется ручная установка проверенного архива: старый updater не имеет новой проверки manifest.
+Обновление заменяет только файлы установленной программы. Каталог portable `data`, внешний каталог данных и существующий `sandforge.json` сохраняются. При аварийном отключении в процессе замены lock и backup остаются: закройте процессы SandForge, проверьте состояние установки и backup (путь транзакции указан в lock), восстановите файлы программы при необходимости, не удаляя данные, и только затем снимите lock. Для перехода с 0.5.x требуется ручная независимая проверка подписи по [инструкции](TRUST.md): старый updater не имеет проверки подписи.
 
 Автоматическая проверка включена по умолчанию раз в 24 часа. Автоматическая установка выключена и включается только командой:
 
@@ -59,8 +61,8 @@ sandforge update auto on --apply
 ## Ручная проверка скачанного архива
 
 ```powershell
-Get-FileHash .\SandForge-0.5.1-win-x64.zip -Algorithm SHA256
-Get-Content .\SandForge-0.5.1-win-x64.zip.sha256
+Get-FileHash .\SandForge-0.6.0-win-x64.zip -Algorithm SHA256
+Get-Content .\SandForge-0.6.0-win-x64.zip.sha256
 ```
 
-Полученные значения должны совпадать до распаковки архива.
+Полученные значения должны совпадать. Затем выполните независимую проверку подписи по [инструкции](TRUST.md) до распаковки.

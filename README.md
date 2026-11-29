@@ -5,7 +5,7 @@
 <p align="center">
   <a href="../../actions/workflows/build.yml"><img alt="Сборка" src="https://img.shields.io/github/actions/workflow/status/Onmaynec/SandForge/build.yml?branch=main&label=сборка"></a>
   <a href="../../actions/workflows/test.yml"><img alt="Тесты" src="https://img.shields.io/github/actions/workflow/status/Onmaynec/SandForge/test.yml?branch=main&label=тесты"></a>
-  <a href="../../releases/tag/v0.5.1"><img alt="Версия" src="https://img.shields.io/badge/версия-0.5.1-2ea44f"></a>
+  <a href="../../releases/tag/v0.6.0"><img alt="Версия" src="https://img.shields.io/badge/версия-0.6.0-2ea44f"></a>
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/лицензия-MIT-green"></a>
@@ -21,7 +21,13 @@
 
 ## 📌 Текущая версия
 
-**`0.5.1` — исправления безопасности и надёжности.**
+**`0.6.0` — модель доверия и цифровые подписи.**
+
+- подписанные пакеты .sftemplate, fingerprint, локальное доверие и отзыв ключей;
+- release metadata с GitHub Artifact Attestation, проверка до обновления;
+- trust status в CLI, TUI и отчётах. Подробнее: [Модель доверия](docs/TRUST.md).
+
+**Сохранены исправления безопасности 0.5.1.**
 
 - единый утверждённый план запуска и явный `--allow-risk` для CLI/Matrix;
 - повторная проверка хешей входных файлов, квоты и защита путей;
@@ -52,12 +58,14 @@
 
 ## 📥 Релиз
 
-Стабильная сборка Windows x64 доступна на странице [GitHub Release v0.5.1](../../releases/tag/v0.5.1):
+Стабильная сборка Windows x64 доступна на странице [GitHub Release v0.6.0](../../releases/tag/v0.6.0):
 
-- `SandForge-0.5.1-win-x64.zip`;
-- `SandForge-0.5.1-win-x64.zip.sha256`.
+- `SandForge-0.6.0-win-x64.zip`;
+- `SandForge-0.6.0-win-x64.zip.sha256`;
+- SandForge-0.6.0-win-x64.zip.release.json;
+- SandForge-0.6.0-win-x64.zip.bundle.jsonl.
 
-Перед запуском сравните SHA-256 архива с приложенным checksum-файлом.
+Перед запуском проверьте цифровую подпись и SHA-256 согласно [инструкции доверия](docs/TRUST.md).
 
 ## 🚀 Быстрый старт
 
@@ -233,10 +241,10 @@ dotnet run --project src/SandForge.Cli -- --help
 Portable ZIP:
 
 ```powershell
-.\scripts\package.ps1 -Version 0.5.1
+.\scripts\package.ps1 -Version 0.6.0
 ```
 
-## ⚠️ Ограничения 0.5.1
+## ⚠️ Ограничения 0.6.0
 
 - остановка клиента Sandbox выполняется по принадлежащему сессии дескриптору процесса; невозможность подтвердить уничтожение guest требует ручной проверки;
 - квота workspace проверяется до запуска, периодически во время работы и при импорте; это не файловая квота ОС и не гарантирует предотвращение любого кратковременного переполнения диска;
@@ -248,7 +256,7 @@ Portable ZIP:
 - драйверы, обязательная перезагрузка и kernel-level изменения могут не поддерживаться Sandbox;
 - включение сети, clipboard или writable mounts уменьшает изоляцию;
 - часть низкоуровневых Core/guest diagnostic messages пока остаётся русской;
-- package manifest и checksum подтверждают целостность только при получении из доверенного канала; криптографическая подпись запланирована отдельно.
+- для проверки подписи релиза требуется официальный GitHub CLI; подпись не гарантирует безопасность содержимого и не является Authenticode.
 
 ## 🤝 Участие и безопасность
 
