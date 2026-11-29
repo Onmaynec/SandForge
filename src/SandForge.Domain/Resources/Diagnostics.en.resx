@@ -720,4 +720,42 @@
   <data name="Guest_BootstrapFailure" xml:space="preserve">
     <value>Bootstrap error: {0}</value>
   </data>
+  <data name="Collector_InvalidManifest" xml:space="preserve">
+    <value>Invalid Collector SDK v1 manifest.</value>
+  </data>
+  <data name="Collector_InvalidStep" xml:space="preserve">
+    <value>Unsupported or duplicate Collector SDK step.</value>
+  </data>
+  <data name="Collector_InvalidCapabilities" xml:space="preserve">
+    <value>Collector capabilities must exactly match the allowed steps.</value>
+  </data>
+  <data name="Collector_InvalidResult" xml:space="preserve">
+    <value>Collector result rejected: invalid contract, path, size or hash.</value>
+  </data>
+  <data name="Collector_Quota" xml:space="preserve">
+    <value>Collector SDK quota exceeded.</value>
+  </data>
+  <data name="Collector_InvalidPackage" xml:space="preserve">
+    <value>Invalid collector package or signature.</value>
+  </data>
+  <data name="Collector_AlreadyInstalled" xml:space="preserve">
+    <value>A collector with this ID is installed. Explicitly remove the old version before updating.</value>
+  </data>
+  <data name="Collector_Unknown" xml:space="preserve">
+    <value>Unknown or uninstalled collector, or too many extensions.</value>
+  </data>
+  <data name="Collector_Untrusted" xml:space="preserve">
+    <value>Collector is not signed by a trusted key or the key was revoked.</value>
+  </data>
+  <data name="Collector_MissingResult" xml:space="preserve">
+    <value>Collector did not provide a committed result.</value>
+  </data>
+  <data name="Collector_ResultError" xml:space="preserve">
+    <value>Incomplete collector result: {0}.</value>
+  </data>
+  <data name="Collector_Help" xml:space="preserve">
+    <value>  collector pack &lt;manifest.json&gt; &lt;output.sfcollector&gt; [--key &lt;private.pem&gt;]
+  collector inspect|install &lt;package&gt;
+  collector list | remove &lt;id&gt; — manage SDK extensions</value>
+  </data>
 </root>

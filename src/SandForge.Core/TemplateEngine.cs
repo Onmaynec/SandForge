@@ -173,6 +173,21 @@ public sealed class TemplateEngine(TemplatePackageService? packages = null) : IT
             if (section == "artifacts")
             {
                 if (line == "collectors:") { inCollectors = true; continue; }
+                if (TryPair(line, out string collectorKey, out string collectorValue) && collectorKey == "collectors")
+                {
+                    if (!collectorValue.StartsWith('[') || !collectorValue.EndsWith(']'))
+                        throw CollectorContracts.Invalid("Collector_InvalidManifest");
+                    string contents = collectorValue[1..^1].Trim();
+                    if (contents.Length != 0)
+                        foreach (string item in contents.Split(','))
+                        {
+                            string id = Unquote(item.Trim());
+                            if (id.Length == 0) throw CollectorContracts.Invalid("Collector_Unknown");
+                            patch.Collectors.Add(id);
+                        }
+                    inCollectors = false;
+                    continue;
+                }
                 if (inCollectors && line.StartsWith("- ", StringComparison.Ordinal)) patch.Collectors.Add(Unquote(line[2..].Trim()));
                 continue;
             }

@@ -121,6 +121,7 @@ public sealed record SessionPlan
     public int CacheMaximumSizeMb { get; init; } = 2048;
     public required TargetDefinition Target { get; init; }
     public required IReadOnlyList<string> ArtifactCollectors { get; init; }
+    public IReadOnlyList<CollectorExtensionPlan> CollectorExtensions { get; init; } = [];
     public required ProvisioningFailurePolicy ProvisioningFailurePolicy { get; init; }
     public required IReadOnlyList<PackageDefinition> Packages { get; init; }
     public required IReadOnlyList<ProvisioningInstallerPlan> Installers { get; init; }

@@ -16,6 +16,8 @@ $actual = & (Join-Path $Stage 'sandforge.exe') --version
 if ($LASTEXITCODE -ne 0 -or $actual -ne "SandForge $Version") { throw 'Неверная версия сборки.' }
 Copy-Item (Join-Path $Root 'templates') $Stage -Recurse
 Copy-Item (Join-Path $Root 'schemas') $Stage -Recurse
+Copy-Item (Join-Path $Root 'samples') $Stage -Recurse
+Copy-Item (Join-Path $Root 'docs\COLLECTOR_SDK.md') $Stage
 Copy-Item (Join-Path $Root 'sandforge.json') $Stage
 Copy-Item (Join-Path $Root 'LICENSE') $Stage
 Copy-Item (Join-Path $Root 'THIRD_PARTY_NOTICES.md') $Stage

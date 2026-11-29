@@ -12,7 +12,7 @@ public sealed class CompatibilityCatalogTests
         var service = new CompatibilityService(new TemplateEngine());
         IReadOnlyList<ContractDescriptor> contracts = service.ListContracts();
 
-        Assert.Equal(8, contracts.Count);
+        Assert.Equal(10, contracts.Count);
         Assert.Equal(2, service.FindContract("template")?.CurrentVersion);
         Assert.Contains(1, service.FindContract("template")!.DeprecatedVersions);
         Assert.Equal(1, service.FindContract("report")?.CurrentVersion);

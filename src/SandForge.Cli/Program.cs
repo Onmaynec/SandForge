@@ -82,6 +82,7 @@ internal static class SandForgeProgram
                 "cache" => await CacheAsync(args, cache, cts.Token),
                 "trust" => TrustCommand(args, trust),
                 "template" => TemplateCommand(args, templatePackages),
+                "collector" => CollectorCommand(args, new CollectorPackageService(dataDirectory)),
                 "update" => await UpdateAsync(args, updater, updateSettingsStore, cts.Token),
                 _ => Unknown(args[0])
             };
@@ -96,6 +97,7 @@ internal static class SandForgeProgram
     private static int Help()
     {
         Console.WriteLine(Text["Help_Text"]);
+        Console.WriteLine(DiagnosticText.Get("Collector_Help"));
         return 0;
     }
 
@@ -107,7 +109,7 @@ internal static class SandForgeProgram
         UpdateSettingsStore settingsStore,
         CancellationToken cancellationToken)
     {
-        if (args.Length > 0 && (args[0].Equals("update", StringComparison.OrdinalIgnoreCase) || args[0].Equals("trust", StringComparison.OrdinalIgnoreCase) || args[0].Equals("template", StringComparison.OrdinalIgnoreCase) || args[0].Equals("schema", StringComparison.OrdinalIgnoreCase))) return null;
+        if (args.Length > 0 && (args[0].Equals("update", StringComparison.OrdinalIgnoreCase) || args[0].Equals("trust", StringComparison.OrdinalIgnoreCase) || args[0].Equals("template", StringComparison.OrdinalIgnoreCase) || args[0].Equals("schema", StringComparison.OrdinalIgnoreCase) || args[0].Equals("collector", StringComparison.OrdinalIgnoreCase))) return null;
         if (args.Length > 0 && args[0] is "--help" or "-h" or "help" or "--version" or "version") return null;
         UpdateSettings settings = await settingsStore.LoadAsync(cancellationToken);
         if (!settingsStore.IsCheckDue(settings)) return null;
@@ -232,6 +234,8 @@ internal static class SandForgeProgram
     {
         Console.Error.WriteLine($"{DiagnosticText.Get("Report_Trust")}: {plan.TemplateTrust?.Status.ToString() ?? DiagnosticText.Get("Report_TrustLocal")} {plan.TemplateTrust?.Fingerprint}");
         Console.Error.WriteLine($"{plan.TemplateName}: {RiskText(plan.Security.Risk)}, SHA-256 {plan.TargetSha256}");
+        foreach (var extension in plan.CollectorExtensions)
+            Console.Error.WriteLine($"{extension.Manifest.Id}@{extension.Manifest.Version} [{extension.Manifest.Phase}] {string.Join(", ", extension.Manifest.Capabilities)} SHA-256 {extension.ManifestSha256}");
         foreach (SecurityFinding finding in plan.Security.Findings)
             Console.Error.WriteLine($"[{finding.Code}] {finding.Message}");
         if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !args.Contains("--allow-risk", StringComparer.OrdinalIgnoreCase)))
@@ -375,6 +379,34 @@ internal static class SandForgeProgram
             return 0;
         }
         return Unknown("template pack <root> <entry.yaml> <output.sftemplate> [--key <private.pem>] | template inspect <package>");
+    }
+
+    private static int CollectorCommand(string[] args, CollectorPackageService packages)
+    {
+        if (args.Length == 2 && args[1] == "list")
+        {
+            foreach (var info in packages.List()) Console.WriteLine($"{info.Manifest.Id} {info.Manifest.Version} {info.Status} {info.Fingerprint}");
+            return 0;
+        }
+        if (args.Length == 3 && args[1] is "inspect" or "install")
+        {
+            var information = args[1] == "inspect" ? packages.Inspect(args[2]) : packages.Install(args[2]);
+            Console.WriteLine(JsonSerializer.Serialize(information, new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+            return 0;
+        }
+        if ((args.Length == 4 || (args.Length == 6 && args[4] == "--key")) && args[1] == "pack")
+        {
+            string? key = args.Length == 6 ? args[5] : null;
+            packages.Pack(args[2], args[3], key, key is null ? null : ReadKeyPassword(DiagnosticText.Get("Trust_KeyPassword")));
+            Console.WriteLine(DiagnosticText.Get("Trust_Created", args[3]));
+            return 0;
+        }
+        if (args.Length == 3 && args[1] == "remove")
+        {
+            packages.Remove(args[2]);
+            return 0;
+        }
+        return Unknown("collector pack <manifest.json> <output.sfcollector> [--key <private.pem>] | inspect <package> | install <package> | list | remove <id>");
     }
 
     private static string ReadKeyPassword(string prompt)

@@ -91,6 +91,26 @@
       "deprecatedVersions": [],
       "syntax": "json",
       "schema": "release-metadata.schema.json"
+    },
+    {
+      "id": "collector-manifest",
+      "currentVersion": 1,
+      "supportedVersions": [
+        1
+      ],
+      "deprecatedVersions": [],
+      "syntax": "json",
+      "schema": "collector-manifest.schema.json"
+    },
+    {
+      "id": "collector-result",
+      "currentVersion": 1,
+      "supportedVersions": [
+        1
+      ],
+      "deprecatedVersions": [],
+      "syntax": "json",
+      "schema": "collector-result.schema.json"
     }
   ]
 }

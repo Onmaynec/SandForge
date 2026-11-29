@@ -33,13 +33,22 @@ public sealed class SessionCoordinator(
         if (plan.TemplateTrust is { } trust && (trust.Status != TemplateTrustStatus.Trusted || trust.Fingerprint is null ||
             new TemplateTrustStore(dataDirectory).Status(trust.Fingerprint) != TemplateTrustStatus.Trusted))
             throw new InvalidDataException(DiagnosticText.Get("SF0060"));
+        CollectorContracts.ValidatePlan(plan);
+        var resolved = new CollectorPackageService(dataDirectory).Resolve(plan.ArtifactCollectors);
+        foreach (var extension in plan.CollectorExtensions)
+        {
+            var current = resolved.Single(x => x.Manifest.Id == extension.Manifest.Id);
+            if (current.Fingerprint != extension.Fingerprint || current.ManifestSha256 != extension.ManifestSha256 ||
+                JsonSerializer.Serialize(current.Manifest) != JsonSerializer.Serialize(extension.Manifest))
+                throw CollectorContracts.Invalid("Collector_Untrusted");
+        }
         using FileStream lease = SessionLease.TryAcquire(dataDirectory, plan.SessionId)
             ?? throw new InvalidOperationException(DiagnosticText.Get("SF0061"));
         if (await sessionStore.FindAsync(plan.SessionId, cancellationToken) is not null)
             throw new InvalidDataException(DiagnosticText.Get("SF0062"));
         using FileStream? cacheLease = plan.CacheMounts.Count == 0 ? null : SessionLease.TryAcquire(dataDirectory, "shared-cache")
             ?? throw new InvalidOperationException(DiagnosticText.Get("SF0063"));
-        int collectorCount = plan.ArtifactCollectors.Count;
+        int collectorCount = plan.ArtifactCollectors.Count + plan.CollectorExtensions.Count(x => x.Manifest.Phase == "both");
         progress?.Report(new SessionProgress(SessionStatus.Validating));
         foreach (SessionMount mount in plan.Mounts.Concat(plan.CacheMounts))
         {

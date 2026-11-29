@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandforge.dev/schemas/collector-result/v1.json",
+  "title": "SandForge collector-result v1",
+  "x-sandforge-contract": {
+    "id": "collector-result",
+    "currentVersion": 1,
+    "supportedVersions": [
+      1
+    ],
+    "deprecatedVersions": []
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "collectorId",
+    "collectorVersion",
+    "manifestSha256",
+    "phase",
+    "status",
+    "errorCode",
+    "itemCount",
+    "files"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "collectorId": {
+      "type": "string",
+      "pattern": "^sdk-[a-z0-9](?:[a-z0-9-]{0,47}[a-z0-9])?$"
+    },
+    "collectorVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+    },
+    "manifestSha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "phase": {
+      "enum": [
+        "before",
+        "after"
+      ]
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    },
+    "errorCode": {
+      "enum": [
+        null,
+        "TIMEOUT",
+        "STEP_FAILED",
+        "QUOTA_EXCEEDED"
+      ]
+    },
+    "itemCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "const": "items.json"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1048576
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "errorCode": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "errorCode": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "partial"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "itemCount": {
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "itemCount": {
+            "const": 0
+          }
+        }
+      }
+    }
+  ]
+}

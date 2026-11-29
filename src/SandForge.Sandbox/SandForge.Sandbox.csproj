@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="CollectorWorker.ps1" />
     <ProjectReference Include="..\SandForge.Domain\SandForge.Domain.csproj" />
     <ProjectReference Include="..\SandForge.Core\SandForge.Core.csproj" />
   </ItemGroup>

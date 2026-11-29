@@ -141,3 +141,13 @@ sandforge update channel stable|preview
     sandforge schema migrate old-report.json --contract report --output new-report.json
 
 Создаётся только новый файл. Подробнее: [COMPATIBILITY.md](COMPATIBILITY.md).
+
+## Collector SDK
+
+    sandforge collector pack <manifest.json> <output.sfcollector> [--key <private.pem>]
+    sandforge collector inspect <package>
+    sandforge collector install <package>
+    sandforge collector list
+    sandforge collector remove <id>
+
+Подробности: [COLLECTOR_SDK.md](COLLECTOR_SDK.md).

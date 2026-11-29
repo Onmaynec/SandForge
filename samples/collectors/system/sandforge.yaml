@@ -1,0 +1,11 @@
+schemaVersion: 2
+metadata:
+  name: sdk-example
+  displayName: Guest system SDK example
+sandbox:
+  network: disabled
+  clipboard: disabled
+artifacts:
+  collectors:
+    - sdk-system
+    - user-output

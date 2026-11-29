@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0] - 2026-11-29
+
+### Collector SDK v1
+- Подписанные декларативные .sfcollector пакеты; явное доверие, отзыв и пере-проверка перед запуском.
+- CLI collector pack/inspect/install/list/remove, discovery без загрузки host-кода.
+- Allow-list гостевых шагов system-info, process-summary, service-summary с минимальными capabilities.
+- Before/after/both, timeout, partial results, квоты; проверка пути, размера, SHA-256 и формы данных перед импортом.
+- Два versioned JSON Schema, sample collector и шаблон в portable ZIP, RU/EN диагностика и Windows CI harness.
+- Полная ручная проверка в Windows Sandbox остаётся открытой; хеши не подтверждают достоверность наблюдений из недоверенного guest.
+
 ## [0.7.0] - 2026-11-29
 
 ### Добавлено

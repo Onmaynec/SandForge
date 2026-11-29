@@ -18,6 +18,15 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
         string targetGuestPath = string.IsNullOrWhiteSpace(plan.Target.Executable)
             ? $@"{guestInput}\{plan.TargetFileName}"
             : plan.Target.Executable.Replace("${targetFileName}", plan.TargetFileName, StringComparison.Ordinal);
+        CollectorContracts.ValidatePlan(plan);
+        if (plan.CollectorExtensions.Count > 0)
+        {
+            using var resource = typeof(SandboxConfigurationGenerator).Assembly.GetManifestResourceStream("SandForge.Sandbox.CollectorWorker.ps1")!;
+            using var reader = new StreamReader(resource);
+            await File.WriteAllTextAsync(Path.Combine(workspace.Bootstrap, "collector-worker.ps1"), await reader.ReadToEndAsync(cancellationToken), new UTF8Encoding(true), cancellationToken);
+            string extensions = JsonSerializer.Serialize(plan.CollectorExtensions.Select(x => new { manifest = x.Manifest, manifestSha256 = x.ManifestSha256 }), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            await File.WriteAllTextAsync(Path.Combine(workspace.Bootstrap, "collector-plan.json"), extensions, new UTF8Encoding(false), cancellationToken);
+        }
         string bootstrapPath = Path.Combine(workspace.Bootstrap, "bootstrap.ps1");
         await File.WriteAllTextAsync(bootstrapPath, BuildBootstrap(plan, targetGuestPath, guestOutput), new UTF8Encoding(true), cancellationToken);
         string configPath = Path.Combine(workspace.Config, $"{plan.SessionId}.wsb");
@@ -230,6 +239,12 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
         if(Test-Collector 'file-changes'){ $before.files = Capture-Snapshot { Get-FilesSnapshot } }
         if(Test-Collector 'registry-changes'){ $before.registry = Capture-Snapshot { Get-RegistrySnapshot } }
 
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'collector-plan.json')) {
+          . (Join-Path $PSScriptRoot 'collector-worker.ps1')
+          $sdkExtensions = @(ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'collector-plan.json'))))
+          Invoke-SdkCollectorPhase 'before' $outputRoot $sdkExtensions
+        }
+
         $startedAt=[DateTimeOffset]::UtcNow
         $exitCode=1
         $locationPushed=$false
@@ -277,6 +292,8 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
             $items = if($before.registry.Error -or $after.Error){ @() }else{ Compare-Snapshot $before.registry.Items $after.Items 'Id' }
             Save-Collector 'registry-changes' $items @($before.registry.Error,$after.Error)
           }
+
+          if ($null -ne $sdkExtensions) { Invoke-SdkCollectorPhase 'after' $outputRoot $sdkExtensions }
 
           $marker=[ordered]@{schemaVersion=1;sessionId=$sessionId;targetExitCode=$exitCode;provisioningFailed=$provisioningFailed;startedAt=$startedAt.ToString('O');endedAt=[DateTimeOffset]::UtcNow.ToString('O')}
           $marker | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $metaRoot 'completed.tmp')

@@ -720,4 +720,42 @@
   <data name="Guest_BootstrapFailure" xml:space="preserve">
     <value>Ошибка запуска: {0}</value>
   </data>
+  <data name="Collector_InvalidManifest" xml:space="preserve">
+    <value>Некорректный манифест Collector SDK v1.</value>
+  </data>
+  <data name="Collector_InvalidStep" xml:space="preserve">
+    <value>Недопустимый или повторяющийся шаг Collector SDK.</value>
+  </data>
+  <data name="Collector_InvalidCapabilities" xml:space="preserve">
+    <value>Возможности коллектора должны точно соответствовать разрешённым шагам.</value>
+  </data>
+  <data name="Collector_InvalidResult" xml:space="preserve">
+    <value>Результат коллектора отклонён: неверный контракт, путь, размер или хеш.</value>
+  </data>
+  <data name="Collector_Quota" xml:space="preserve">
+    <value>Превышена квота Collector SDK.</value>
+  </data>
+  <data name="Collector_InvalidPackage" xml:space="preserve">
+    <value>Некорректный пакет или подпись коллектора.</value>
+  </data>
+  <data name="Collector_AlreadyInstalled" xml:space="preserve">
+    <value>Коллектор с таким ID уже установлен. Удалите старую версию явно перед обновлением.</value>
+  </data>
+  <data name="Collector_Unknown" xml:space="preserve">
+    <value>Неизвестный или не установленный коллектор либо превышено число расширений.</value>
+  </data>
+  <data name="Collector_Untrusted" xml:space="preserve">
+    <value>Коллектор не подписан доверенным ключом или ключ отозван.</value>
+  </data>
+  <data name="Collector_MissingResult" xml:space="preserve">
+    <value>Коллектор не предоставил завершённый результат.</value>
+  </data>
+  <data name="Collector_ResultError" xml:space="preserve">
+    <value>Неполный результат коллектора: {0}.</value>
+  </data>
+  <data name="Collector_Help" xml:space="preserve">
+    <value>  collector pack &lt;manifest.json&gt; &lt;output.sfcollector&gt; [--key &lt;private.pem&gt;]
+  collector inspect|install &lt;package&gt;
+  collector list | remove &lt;id&gt; — управлять расширениями SDK</value>
+  </data>
 </root>
