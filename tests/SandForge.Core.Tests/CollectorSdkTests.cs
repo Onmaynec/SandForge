@@ -191,6 +191,8 @@ public sealed class CollectorSdkTests : IDisposable
         var plan = await new SessionPlanner(new SecurityPolicyEngine(), _root)
             .CreateAsync(new TemplateDefinition { Metadata = new("sdk-test", "SDK test", "") }, target, CancellationToken.None);
         plan = plan with { ArtifactCollectors = [extension.Manifest.Id], CollectorExtensions = [extension] };
+        Directory.CreateDirectory(workspace.Input);
+        File.Copy(target, Path.Combine(workspace.Input, plan.TargetFileName));
         await new SandboxConfigurationGenerator().GenerateAsync(plan, workspace, CancellationToken.None);
         var start = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
         start.Environment["SF_TEST_BOOTSTRAP"] = workspace.Bootstrap;
