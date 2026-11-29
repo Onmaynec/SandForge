@@ -29,33 +29,33 @@ public sealed class SessionCoordinator(
         SessionPlan plan, bool riskAccepted, IProgress<SessionProgress>? progress, CancellationToken cancellationToken)
     {
         if (plan.Security.IsBlocked || (plan.Security.RequiresConfirmation && !riskAccepted))
-            throw new InvalidOperationException("Политика безопасности: требуется явное подтверждение плана (--allow-risk).");
+            throw DiagnosticText.SecurityError("SF0059");
         if (plan.TemplateTrust is { } trust && (trust.Status != TemplateTrustStatus.Trusted || trust.Fingerprint is null ||
             new TemplateTrustStore(dataDirectory).Status(trust.Fingerprint) != TemplateTrustStatus.Trusted))
-            throw new InvalidDataException("Доверие к подписи шаблона отозвано или не подтверждено.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0060"));
         using FileStream lease = SessionLease.TryAcquire(dataDirectory, plan.SessionId)
-            ?? throw new InvalidOperationException("Сессия уже используется другим процессом.");
+            ?? throw new InvalidOperationException(DiagnosticText.Get("SF0061"));
         if (await sessionStore.FindAsync(plan.SessionId, cancellationToken) is not null)
-            throw new InvalidDataException("План уже был выполнен.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0062"));
         using FileStream? cacheLease = plan.CacheMounts.Count == 0 ? null : SessionLease.TryAcquire(dataDirectory, "shared-cache")
-            ?? throw new InvalidOperationException("Управляемый cache занят другой сессией.");
+            ?? throw new InvalidOperationException(DiagnosticText.Get("SF0063"));
         int collectorCount = plan.ArtifactCollectors.Count;
         progress?.Report(new SessionProgress(SessionStatus.Validating));
         foreach (SessionMount mount in plan.Mounts.Concat(plan.CacheMounts))
         {
             SafePaths.RejectReparsePoints(mount.HostPath);
-            if (!Directory.Exists(mount.HostPath)) throw new InvalidDataException("Каталог подключения отсутствует.");
+            if (!Directory.Exists(mount.HostPath)) throw new InvalidDataException(DiagnosticText.Get("SF0064"));
             string managed = Path.GetFullPath(dataDirectory);
             if (plan.Mounts.Contains(mount) && (SafePaths.IsInside(managed, mount.HostPath) || SafePaths.IsInside(mount.HostPath, managed)
                 || Path.TrimEndingDirectorySeparator(managed).Equals(Path.TrimEndingDirectorySeparator(mount.HostPath), StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException("Подключение пересекается с каталогом данных SandForge.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0065"));
         }
 
         if (plan.CacheMounts.Count > 0)
             await new CacheService(dataDirectory).EnforceQuotaAsync(plan.CacheMounts.Select(m => Path.GetFileName(m.HostPath)), plan.CacheMaximumSizeMb, cancellationToken);
         progress?.Report(new SessionProgress(SessionStatus.Preparing, TotalCollectors: collectorCount));
         string workspaceRoot = Path.Combine(Path.GetFullPath(dataDirectory), "sessions", plan.SessionId);
-        if (Directory.Exists(workspaceRoot)) throw new InvalidDataException("Рабочий каталог уже существует.");
+        if (Directory.Exists(workspaceRoot)) throw new InvalidDataException(DiagnosticText.Get("SF0066"));
         var session = new SandboxSession
         {
             Id = plan.SessionId, TemplateId = plan.TemplateName, TemplateTrust = plan.TemplateTrust, CreatedAt = DateTimeOffset.UtcNow,
@@ -108,7 +108,7 @@ public sealed class SessionCoordinator(
                     EndedAt = DateTimeOffset.UtcNow,
                     Artifacts = partialImport.Artifacts,
                     Collectors = partialImport.Collectors,
-                    Error = stopped ? "Timeout; клиент Sandbox остановлен, workspace сохранён для проверки." : "Timeout; остановка Sandbox не подтверждена, workspace сохранён."
+                    Error = stopped ? DiagnosticText.Get("SF0067") : DiagnosticText.Get("SF0068")
                 };
                 await sessionStore.SaveAsync(session, cancellationToken);
                 progress?.Report(new SessionProgress(
@@ -131,8 +131,8 @@ public sealed class SessionCoordinator(
                 Artifacts = imported.Artifacts,
                 Collectors = imported.Collectors,
                 Error = completion.TargetExitCode != 0
-                    ? $"Целевой процесс завершился с кодом {completion.TargetExitCode}."
-                    : collectorFailed ? "Сбор результатов неполный: ошибка collector или превышена квота." : null
+                    ? DiagnosticText.Get("SF0069", completion.TargetExitCode)
+                    : collectorFailed ? DiagnosticText.Get("SF0070") : null
             };
             await sessionStore.SaveAsync(session, cancellationToken);
             progress?.Report(new SessionProgress(session.Status, imported.Collectors.Count, collectorCount));
@@ -142,7 +142,7 @@ public sealed class SessionCoordinator(
         {
             bool stopped = await StopOwnedAsync(ownedPid);
             session = session with { Status = SessionStatus.Cancelled, EndedAt = DateTimeOffset.UtcNow,
-                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped ? "Сессия отменена, клиент остановлен." : "Сессия отменена; остановка не подтверждена." };
+                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped ? DiagnosticText.Get("SF0071") : DiagnosticText.Get("SF0072") };
             await sessionStore.SaveAsync(session, CancellationToken.None);
             progress?.Report(new SessionProgress(session.Status));
             throw;
@@ -151,7 +151,7 @@ public sealed class SessionCoordinator(
         {
             bool stopped = await StopOwnedAsync(ownedPid);
             session = session with { Status = SessionStatus.Failed, EndedAt = DateTimeOffset.UtcNow,
-                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped || !launchAttempted ? exception.Message : exception.Message + " Остановка не подтверждена." };
+                Cleanup = launchAttempted ? CleanupState.Kept : session.Cleanup, Error = stopped || !launchAttempted ? exception.Message : exception.Message + DiagnosticText.Get("SF0073") };
             await sessionStore.SaveAsync(session, CancellationToken.None);
             throw;
         }
@@ -184,12 +184,12 @@ public sealed class SessionCoordinator(
     internal static async Task<CompletionMarker> ReadMarkerAsync(string path, string expectedSessionId, CancellationToken cancellationToken)
     {
         SafePaths.RejectReparsePoints(path);
-        if (new FileInfo(path).Length > 65536) throw new InvalidDataException("Маркер завершения превышает лимит.");
+        if (new FileInfo(path).Length > 65536) throw new InvalidDataException(DiagnosticText.Get("SF0074"));
         await using FileStream stream = File.OpenRead(path);
         CompletionMarker marker = await JsonSerializer.DeserializeAsync<CompletionMarker>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken)
-            ?? throw new InvalidDataException("Маркер завершения пуст.");
+            ?? throw new InvalidDataException(DiagnosticText.Get("SF0075"));
         if (marker.SchemaVersion != 1 || !string.Equals(marker.SessionId, expectedSessionId, StringComparison.Ordinal))
-            throw new InvalidDataException("Маркер завершения не прошёл проверку.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0076"));
         return marker;
     }
 

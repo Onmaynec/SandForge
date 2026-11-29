@@ -13,5 +13,7 @@
     <ProjectReference Include="..\..\src\SandForge.Core\SandForge.Core.csproj" />
     <ProjectReference Include="..\..\src\SandForge.Domain\SandForge.Domain.csproj" />
     <ProjectReference Include="..\..\src\SandForge.Reporting\SandForge.Reporting.csproj" />
+    <ProjectReference Include="..\..\src\SandForge.Sandbox\SandForge.Sandbox.csproj" />
+    <None Include="..\fixtures\legacy\**\*" Link="fixtures\legacy\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-# Модель доверия SandForge 0.6.0
+# Модель доверия SandForge 0.7.0
 
 Подпись подтверждает происхождение и целостность, а не безопасность содержимого. Даже доверенный шаблон проходит обычную security policy и требует подтверждения рисков. Локальные YAML остаются доступными как явно выбранные пользователем файлы без подписи.
 
@@ -44,10 +44,10 @@ Release workflow из main официального репозитория со�
 
 Для перехода с 0.5.x не используйте старый updater как подтверждение подписи: сначала скачайте четыре assets и проверьте подпись независимо, до распаковки. Пример (PowerShell):
 
-    $zip = 'SandForge-0.6.0-win-x64.zip'
+    $zip = 'SandForge-0.7.0-win-x64.zip'
     $m = Get-Content "$zip.release.json" -Raw | ConvertFrom-Json
     $id = gh attestation verify "$zip.release.json" --bundle "$zip.bundle.jsonl" --repo Onmaynec/SandForge --signer-workflow Onmaynec/SandForge/.github/workflows/release.yml --source-ref refs/heads/main --source-digest $m.commit --deny-self-hosted-runners --format json --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
     if ($LASTEXITCODE -ne 0 -or @($id).Count -eq 0 -or @($id | Where-Object { $_ -ne '1319128332' }).Count -gt 0) { throw 'Attestation failed' }
-    if ($m.schemaVersion -ne 1 -or $m.product -ne 'SandForge' -or $m.repository -ne 'Onmaynec/SandForge' -or $m.version -ne '0.6.0' -or $m.runtimeIdentifier -ne 'win-x64' -or $m.artifact -ne $zip -or $m.size -ne (Get-Item $zip).Length -or $m.sha256 -ne (Get-FileHash $zip -Algorithm SHA256).Hash) { throw 'Metadata mismatch' }
+    if ($m.schemaVersion -ne 1 -or $m.product -ne 'SandForge' -or $m.repository -ne 'Onmaynec/SandForge' -or $m.version -ne '0.7.0' -or $m.runtimeIdentifier -ne 'win-x64' -or $m.artifact -ne $zip -or $m.size -ne (Get-Item $zip).Length -or $m.sha256 -ne (Get-FileHash $zip -Algorithm SHA256).Hash) { throw 'Metadata mismatch' }
 
 В установленной версии 0.6.0+ используйте sandforge update verify-release <zip> <release.json> <bundle.jsonl>; команда проверяет подпись и архив, не устанавливает его. Updater дополнительно проверяет checksum и внутренний manifest, затем применяет staging/backup/rollback. Проверка требует сети для доверенных корней GitHub CLI. GitHub attestation не является Windows Authenticode; SmartScreen может предупреждать о неподписанном EXE.

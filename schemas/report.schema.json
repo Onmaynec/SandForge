@@ -79,7 +79,7 @@
           "format": "date-time"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "collector": {
       "type": "object",
@@ -108,7 +108,7 @@
           ]
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "session": {
       "type": "object",
@@ -251,11 +251,11 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": true
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

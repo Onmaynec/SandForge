@@ -29,6 +29,8 @@
   sandforge template pack &lt;root&gt; &lt;entry.yaml&gt; &lt;out.sftemplate&gt; [--key &lt;private.pem&gt;]
   sandforge template inspect &lt;package&gt;
   sandforge update verify-release &lt;zip&gt; &lt;release.json&gt; &lt;bundle.jsonl&gt;
+  sandforge schema list|describe|validate
+  sandforge schema migrate &lt;source&gt; --contract template|config|report --output &lt;new-file&gt;
   sandforge update check
   sandforge update install [--yes]
   sandforge update auto on|off [--apply]

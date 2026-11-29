@@ -1,91 +1,40 @@
-# Compatibility policy SandForge 0.5.0
+# Контракты совместимости SandForge 0.7.0
 
-SandForge `0.5.0` вводит явные версии для всех форматов, которые пересекают границу процесса, sandbox-сессии, portable package или релиза.
+| Контракт | Текущая версия | Читаемые версии | Deprecated |
+|---|---:|---|---|
+| template | 2 | 1, 2 | 1 |
+| config | 2 | 1, 2 | 1 |
+| report | 1 | 0, 1 | 0 |
+| completion-marker | 1 | 1 | — |
+| package-manifest | 1 | 1 | — |
+| template-package | 1 | 1 | — |
+| template-signature | 1 | 1 | — |
+| release-metadata | 1 | 1 | — |
 
-## Зарегистрированные контракты
+Машинно-читаемый каталог: [schemas/catalog.json](../schemas/catalog.json). JSON Schema описывает **текущий** формат, runtime также читает явно перечисленные исторические форматы. Структурная проверка schema не заменяет security policy, проверку файловых хешей и криптографическую проверку подписей.
 
-| Контракт | Текущая версия | Поддерживаемые | Устаревшие | JSON Schema |
-|---|---:|---|---|---|
-| `template` | 2 | 1, 2 | 1 | `schemas/template.schema.json` |
-| `config` | 2 | 2 | — | `schemas/config.schema.json` |
-| `report` | 1 | 0, 1 | 0 | `schemas/report.schema.json` |
-| `completion-marker` | 1 | 1 | — | `schemas/completion-marker.schema.json` |
-| `package-manifest` | 1 | 1 | — | `schemas/package-manifest.schema.json` |
+## Миграции
 
-Машинно-читаемый реестр хранится в `schemas/catalog.json`.
+    sandforge schema list
+    sandforge schema describe template
+    sandforge schema validate old.json --contract report
+    sandforge schema migrate old-config.json --contract config --output new-config.json
+    sandforge schema migrate old.yaml --contract template --output new.yaml
+    sandforge schema migrate old-report.json --contract report --output new-report.json
 
-## CLI
+Команда пишет только новый файл (существующий выход отклоняется). Исходник не изменяется. Временная копия проверяется до преобразования, результат — до атомарной публикации. Лимит 16 MiB на документ. Отсутствующие/неподдерживаемые версии не считаются legacy, кроме исторических raw/envelope reports и YAML с неявной версией 1.
 
-```text
-sandforge schema list
-sandforge schema describe template
-sandforge schema validate templates/minimal/sandforge.yaml
-sandforge schema validate report.json --contract report
-```
+- template 1→2: изменяет объявление schemaVersion; выход должен находиться в каталоге исходника, чтобы не менять пути extends/includes. Подписанные пакеты не мигрируются: сначала распакуйте и проверьте, затем создайте и подпишите новый пакет.
+- config 1→2: добавляет отсутствующие cache/updates; autoApply=false, channel=stable. Существующие настройки сохраняются.
+- report 0→1: читает raw PascalCase v0.3 и envelope Language/Session v0.4, включая числовые enum, записывает lower camel case и enum-строки. Исходный язык сохраняется (для raw — ru, как исторический writer). generatedAt и generatorVersion относятся к созданию **мигрированной копии**, не к историческому времени генерации. Время сессии остаётся исходным, дополнительные поля сохраняются.
+- JSON с неизвестными дополнительными полями в config/report текущей версии читается и сохраняется при миграции. Неизвестные версии схем и недопустимые известные значения блокируются. Подписанные/проверяемые manifest и signature contracts остаются строгими; нельзя игнорировать неизвестные поля или менять подписанные байты.
 
-Результат проверки:
+Коды команды: 0 — успех, 2 — неверное использование, 3 — файл не найден, 4 — несовместимость/ошибка валидации. Система не мигрирует файлы пользователей автоматически. SQLite миграции описаны в [STORAGE.md](STORAGE.md).
 
-- exit code `0` — документ совместим;
-- exit code `2` — неверное использование команды;
-- exit code `4` — документ невалиден, контракт неизвестен или версия не поддерживается.
+## Политика поддержки
 
-## Правила версионирования
+До 1.0.0 форматы могут эволюционировать, но каждое изменение версии регистрируется в catalog, имеет миграцию либо явное обоснование невозможности и fixtures. После 1.0.0 несовместимое изменение требует major release. Устаревшая версия сохраняется не менее двух minor-релизов и 180 дней после публичного объявления deprecated; удаление только в следующем major release после обоих сроков. Объявление содержит версию удаления, команду миграции, changelog и критерии тестирования. Старая схема не удаляется из исторической документации. Код не принимает будущую schema version молча.
 
-- `schemaVersion` обязателен для всех текущих JSON-контрактов.
-- Поддерживаемая устаревшая версия может быть прочитана, но должна выдавать предупреждение.
-- Неизвестная или неподдерживаемая версия отклоняется до выполнения, запуска или импорта.
-- Добавление необязательного поля считается backward-compatible изменением.
-- Удаление или переименование поля, изменение его смысла либо enum value требует новой версии схемы.
-- Domain/error codes не зависят от языка и не переводятся.
-- Имена JSON-свойств и enum values публичных контрактов фиксируются в lower camel case.
-- После `1.0.0` breaking change публичного контракта потребует major release.
+Machine-readable domain/error codes, имена известных JSON полей и значения enum стабильны. Локализуются человекочитаемые сообщения, не коды. Исторические fixtures (включая реальные config/template/SQLite DDL из ранних коммитов) проверяет отдельный CI job. Реальная ручная приёмка Windows Sandbox остаётся в roadmap.
 
-## Совместимость шаблонов
-
-Template schema `2` является текущей. Schema `1` остаётся доступной как deprecated-формат и выдаёт предупреждение. Перед запуском шаблон проходит проверку структуры, разрешение безопасных `extends/includes` и security validation.
-
-## Миграция отчётов
-
-Отчёты, созданные до `0.5.0`, не содержат `schemaVersion`, `generatedAt` и `generatorVersion`. Они определяются как report schema `0`, остаются читаемыми в период до `1.0.0` и выдают предупреждение об устаревании.
-
-Новые отчёты используют schema `1` и содержат:
-
-- `schemaVersion`;
-- `language`;
-- `generatedAt`;
-- `generatorVersion`;
-- `session`.
-
-## Portable package manifest
-
-`scripts/package.ps1` создаёт `manifest.json` до упаковки ZIP. Manifest содержит:
-
-- версию продукта;
-- runtime identifier;
-- время создания;
-- относительный путь каждого payload-файла;
-- размер файла;
-- SHA-256.
-
-Пути должны быть относительными и не могут содержать сегменты `..`. Manifest не включает собственный hash.
-
-## Целостность релиза
-
-GitHub Release `v0.5.0` содержит:
-
-- `SandForge-0.5.0-win-x64.zip`;
-- `SandForge-0.5.0-win-x64.zip.sha256`.
-
-Checksum и package manifest позволяют проверить целостность, но подтверждают происхождение только при получении через доверенный канал. Криптографическая подпись, fingerprint издателя и trust-chain validation вынесены в задачу [#15](https://github.com/Onmaynec/SandForge/issues/15).
-
-## Что остаётся до 1.0.0
-
-Контракты `0.5.0` опубликованы и используются в runtime, но долгосрочная policy ещё должна быть завершена:
-
-- миграции между будущими версиями схем;
-- расширенный набор legacy fixtures в CI;
-- формальное окно поддержки deprecated-версий;
-- правила удаления устаревшей схемы;
-- подписанные release/package metadata.
-
-Текущий прогресс отслеживается в [issue #14](https://github.com/Onmaynec/SandForge/issues/14), а общий порядок работ — в [ROADMAP.md](ROADMAP.md).
+Подписанные метаданные релиза появились в 0.6.0: см. [TRUST.md](TRUST.md). Политику совместимости и её приёмку отслеживает [#14](https://github.com/Onmaynec/SandForge/issues/14).

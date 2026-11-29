@@ -29,7 +29,7 @@ public sealed class SessionRecoveryService(SessionStore store, IArtifactManager 
                         Status = SessionStatus.Orphaned,
                         Cleanup = CleanupState.Kept,
                         EndedAt = DateTimeOffset.UtcNow,
-                        Error = "Процесс Windows Sandbox не найден, маркер завершения отсутствует."
+                        Error = DiagnosticText.Get("SF0082")
                     }, cancellationToken);
                     orphaned++;
                     continue;
@@ -44,7 +44,7 @@ public sealed class SessionRecoveryService(SessionStore store, IArtifactManager 
                     EndedAt = DateTimeOffset.UtcNow,
                     Artifacts = imported.Artifacts,
                     Collectors = imported.Collectors,
-                    Error = partial ? $"Восстановлены частичные результаты; код выхода {marker.TargetExitCode}." : null
+                    Error = partial ? DiagnosticText.Get("SF0083", marker.TargetExitCode) : null
                 }, cancellationToken);
                 recovered++;
             }
@@ -55,7 +55,7 @@ public sealed class SessionRecoveryService(SessionStore store, IArtifactManager 
                     Status = SessionStatus.Orphaned,
                         Cleanup = CleanupState.Kept,
                     EndedAt = DateTimeOffset.UtcNow,
-                    Error = $"Ошибка восстановления: {exception.Message}"
+                    Error = DiagnosticText.Get("SF0084", exception.Message)
                 }, cancellationToken);
                 failed++;
             }

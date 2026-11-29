@@ -1,6 +1,6 @@
 # 🔄 Обновления SandForge через GitHub
 
-SandForge `0.6.0` использует GitHub Releases как канал доставки опубликованных win-x64 сборок. Текущий стабильный релиз: [v0.6.0](https://github.com/Onmaynec/SandForge/releases/tag/v0.6.0).
+SandForge `0.7.0` использует GitHub Releases как канал доставки опубликованных win-x64 сборок. Текущий стабильный релиз: [v0.7.0](https://github.com/Onmaynec/SandForge/releases/tag/v0.7.0).
 
 ## Команды
 
@@ -20,12 +20,12 @@ sandforge update channel preview
 
 ## Assets стабильного релиза
 
-Для версии `0.6.0` публикуются:
+Для версии `0.7.0` публикуются:
 
-- `SandForge-0.6.0-win-x64.zip`;
-- `SandForge-0.6.0-win-x64.zip.sha256`;
-- SandForge-0.6.0-win-x64.zip.release.json;
-- SandForge-0.6.0-win-x64.zip.bundle.jsonl.
+- `SandForge-0.7.0-win-x64.zip`;
+- `SandForge-0.7.0-win-x64.zip.sha256`;
+- SandForge-0.7.0-win-x64.zip.release.json;
+- SandForge-0.7.0-win-x64.zip.bundle.jsonl.
 
 Внутри ZIP находится `manifest.json` с версией продукта, runtime identifier, относительными путями, размерами и SHA-256 payload-файлов.
 
@@ -61,8 +61,8 @@ sandforge update auto on --apply
 ## Ручная проверка скачанного архива
 
 ```powershell
-Get-FileHash .\SandForge-0.6.0-win-x64.zip -Algorithm SHA256
-Get-Content .\SandForge-0.6.0-win-x64.zip.sha256
+Get-FileHash .\SandForge-0.7.0-win-x64.zip -Algorithm SHA256
+Get-Content .\SandForge-0.7.0-win-x64.zip.sha256
 ```
 
 Полученные значения должны совпадать. Затем выполните независимую проверку подписи по [инструкции](TRUST.md) до распаковки.

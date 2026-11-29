@@ -14,12 +14,12 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
         const string guestOutput = @"C:\Sandbox\Output";
         const string guestBootstrap = @"C:\Sandbox\Bootstrap";
         string copiedTarget = Path.Combine(workspace.Input, plan.TargetFileName);
-        if (!File.Exists(copiedTarget)) throw new FileNotFoundException("Скопированный целевой файл отсутствует.", copiedTarget);
+        if (!File.Exists(copiedTarget)) throw new FileNotFoundException(DiagnosticText.Get("SF0158"), copiedTarget);
         string targetGuestPath = string.IsNullOrWhiteSpace(plan.Target.Executable)
             ? $@"{guestInput}\{plan.TargetFileName}"
             : plan.Target.Executable.Replace("${targetFileName}", plan.TargetFileName, StringComparison.Ordinal);
         string bootstrapPath = Path.Combine(workspace.Bootstrap, "bootstrap.ps1");
-        await File.WriteAllTextAsync(bootstrapPath, BuildBootstrap(plan, targetGuestPath, guestOutput), new UTF8Encoding(false), cancellationToken);
+        await File.WriteAllTextAsync(bootstrapPath, BuildBootstrap(plan, targetGuestPath, guestOutput), new UTF8Encoding(true), cancellationToken);
         string configPath = Path.Combine(workspace.Config, $"{plan.SessionId}.wsb");
         await File.WriteAllTextAsync(configPath, BuildWsb(plan, workspace, guestInput, guestOutput, guestBootstrap), new UTF8Encoding(false), cancellationToken);
         return configPath;
@@ -80,6 +80,7 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
         string escapedOutput = Ps(guestOutput);
         return $$$$"""
         $ErrorActionPreference = 'Stop'
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [Globalization.CultureInfo]::GetCultureInfo('{{{{(DiagnosticText.Language == "en" ? "en-US" : "ru-RU")}}}}')
         $sessionId = '{{{{escapedSession}}}}'
         $outputRoot = '{{{{escapedOutput}}}}'
         $workingDirectory = '{{{{escapedWorking}}}}'
@@ -110,7 +111,7 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
         function Test-Collector([string]$name) { return $collectors -contains $name }
         function Capture-Snapshot([scriptblock]$action) {
           try { return [pscustomobject]@{ Items=@(& $action); Error=$null } }
-          catch { return [pscustomobject]@{ Items=@(); Error=$_.Exception.Message } }
+          catch { return [pscustomobject]@{ Items=@(); Error=('{{{{Ps(DiagnosticText.Get("Guest_CollectorFailure"))}}}}' -f $_.Exception.Message) } }
         }
         function Save-Collector([string]$name, $items, [object[]]$errors) {
           $errorText = (@($errors) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) -join ' | '
@@ -126,11 +127,11 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
             $process = Start-Process -FilePath $file -ArgumentList $processArguments -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden
             if(-not $process.WaitForExit([Math]::Max(1,$timeoutSeconds) * 1000)){
               Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-              return [pscustomobject]@{ ExitCode=124; Error="Timeout ${timeoutSeconds}s"; StdOut=$stdout; StdErr=$stderr }
+              return [pscustomobject]@{ ExitCode=124; Error=('{{{{Ps(DiagnosticText.Get("Guest_Timeout"))}}}}' -f $timeoutSeconds); StdOut=$stdout; StdErr=$stderr }
             }
             return [pscustomobject]@{ ExitCode=$process.ExitCode; Error=$null; StdOut=$stdout; StdErr=$stderr }
           } catch {
-            return [pscustomobject]@{ ExitCode=1; Error=$_.Exception.Message; StdOut=$stdout; StdErr=$stderr }
+            return [pscustomobject]@{ ExitCode=1; Error=('{{{{Ps(DiagnosticText.Get("Guest_ProcessFailure"))}}}}' -f $_.Exception.Message); StdOut=$stdout; StdErr=$stderr }
           }
         }
         function Invoke-Provisioning {
@@ -138,7 +139,7 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
           foreach($package in $packages){
             $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
             if($null -eq $winget){
-              $results += [pscustomobject]@{ Type='package'; Id=$package.id; Success=$false; ExitCode=127; Error='winget.exe не найден' }
+              $results += [pscustomobject]@{ Type='package'; Id=$package.id; Success=$false; ExitCode=127; Error='{{{{Ps(DiagnosticText.Get("Guest_WingetMissing"))}}}}' }
               continue
             }
             $packageArgs=@('install','--id',[string]$package.id,'--exact','--silent','--disable-interactivity','--accept-package-agreements','--accept-source-agreements')
@@ -149,12 +150,12 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
           }
           foreach($installer in $installers){
             if(-not (Test-Path -LiteralPath $installer.path)){
-              $results += [pscustomobject]@{ Type='installer'; Id=$installer.path; Success=$false; ExitCode=2; Error='Файл installer не найден' }
+              $results += [pscustomobject]@{ Type='installer'; Id=$installer.path; Success=$false; ExitCode=2; Error='{{{{Ps(DiagnosticText.Get("Guest_InstallerMissing"))}}}}' }
               continue
             }
             $actual=(Get-FileHash -LiteralPath $installer.path -Algorithm SHA256).Hash
             if($actual -ne [string]$installer.sha256){
-              $results += [pscustomobject]@{ Type='installer'; Id=$installer.path; Success=$false; ExitCode=3; Error='SHA-256 не совпадает' }
+              $results += [pscustomobject]@{ Type='installer'; Id=$installer.path; Success=$false; ExitCode=3; Error='{{{{Ps(DiagnosticText.Get("Guest_HashMismatch"))}}}}' }
               continue
             }
             $extension=[IO.Path]::GetExtension([string]$installer.path).ToLowerInvariant()
@@ -242,7 +243,7 @@ public sealed class SandboxConfigurationGenerator : ISandboxConfigurationGenerat
             $exitCode=if($null -eq $LASTEXITCODE){0}else{[int]$LASTEXITCODE}
           }
         } catch {
-          $_ | Out-String | Set-Content -Encoding UTF8 (Join-Path $metaRoot 'bootstrap-error.txt')
+          ('{{{{Ps(DiagnosticText.Get("Guest_BootstrapFailure"))}}}}' -f ($_ | Out-String)) | Set-Content -Encoding UTF8 (Join-Path $metaRoot 'bootstrap-error.txt')
           $exitCode=1
         } finally {
           if($locationPushed){ Pop-Location -ErrorAction SilentlyContinue }

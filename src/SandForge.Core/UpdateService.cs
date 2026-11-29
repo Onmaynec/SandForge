@@ -59,9 +59,9 @@ public sealed class UpdateSettingsStore
 
     private static void Validate(UpdateSettings settings)
     {
-        if (settings.Channel is not "stable" and not "preview") throw new InvalidDataException("Канал обновлений должен быть stable или preview.");
-        if (settings.IntervalHours is < 1 or > 720) throw new InvalidDataException("Интервал проверки обновлений должен быть от 1 до 720 часов.");
-        if (settings.Repository.Split('/').Length != 2 || settings.Repository.Any(char.IsWhiteSpace)) throw new InvalidDataException("Repository обновлений должен иметь формат owner/name.");
+        if (settings.Channel is not "stable" and not "preview") throw new InvalidDataException(DiagnosticText.Get("SF0131"));
+        if (settings.IntervalHours is < 1 or > 720) throw new InvalidDataException(DiagnosticText.Get("SF0132"));
+        if (settings.Repository.Split('/').Length != 2 || settings.Repository.Any(char.IsWhiteSpace)) throw new InvalidDataException(DiagnosticText.Get("SF0133"));
     }
 }
 
@@ -85,11 +85,11 @@ public sealed class UpdateService
     public async Task<UpdateCheckResult> CheckAsync(string currentVersion, UpdateSettings settings, CancellationToken cancellationToken)
     {
         if (!settings.Repository.Equals(GitHubReleaseAttestationVerifier.Repository, StringComparison.OrdinalIgnoreCase))
-            return new UpdateCheckResult(currentVersion, null, false, null, null, "Обновления разрешены только из официального репозитория Onmaynec/SandForge.");
+            return new UpdateCheckResult(currentVersion, null, false, null, null, DiagnosticText.Get("SF0134"));
         string endpoint = $"https://api.github.com/repos/{settings.Repository}/releases?per_page=30";
         using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            return new UpdateCheckResult(currentVersion, null, false, null, null, $"GitHub вернул HTTP {(int)response.StatusCode}.");
+            return new UpdateCheckResult(currentVersion, null, false, null, null, DiagnosticText.Get("SF0135", (int)response.StatusCode));
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         List<ReleaseDto> releases = await JsonSerializer.DeserializeAsync<List<ReleaseDto>>(stream, JsonOptions, cancellationToken) ?? [];
@@ -100,7 +100,7 @@ public sealed class UpdateService
             .OrderByDescending(x => x.Version)
             .Select(x => x.Release)
             .FirstOrDefault();
-        if (release is null) return new UpdateCheckResult(currentVersion, null, false, null, null, "Подходящие GitHub Releases не найдены.");
+        if (release is null) return new UpdateCheckResult(currentVersion, null, false, null, null, DiagnosticText.Get("SF0136"));
 
         string latest = NormalizeVersion(release.TagName);
         string packageName = $"SandForge-{latest}-win-x64.zip";
@@ -110,20 +110,20 @@ public sealed class UpdateService
         AssetDto? bundle = release.Assets.FirstOrDefault(x => x.Name == packageName + ".bundle.jsonl");
         bool available = SemanticVersion.TryParse(currentVersion) is not null && SemanticVersion.Compare(latest, currentVersion) > 0;
         string message = available
-            ? $"Доступна версия {latest}."
-            : $"Установлена актуальная версия {currentVersion}.";
+            ? DiagnosticText.Get("SF0137", latest)
+            : DiagnosticText.Get("SF0138", currentVersion);
         if (available && (package is null || checksum is null || metadata is null || bundle is null))
-            return new UpdateCheckResult(currentVersion, latest, false, null, null, $"Релиз {latest} не содержит package, SHA-256, release metadata или attestation bundle.");
+            return new UpdateCheckResult(currentVersion, latest, false, null, null, DiagnosticText.Get("SF0139", latest));
         return new UpdateCheckResult(currentVersion, latest, available, package?.BrowserDownloadUrl, checksum?.BrowserDownloadUrl, message, metadata?.BrowserDownloadUrl, bundle?.BrowserDownloadUrl);
     }
 
     public async Task<UpdateApplyResult> ApplyAsync(UpdateCheckResult check, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows()) return new UpdateApplyResult(false, "Автообновление package поддерживается только на Windows.", null);
+        if (!OperatingSystem.IsWindows()) return new UpdateApplyResult(false, DiagnosticText.Get("SF0140"), null);
         if (!check.IsUpdateAvailable || string.IsNullOrWhiteSpace(check.LatestVersion) || string.IsNullOrWhiteSpace(check.PackageUrl) || string.IsNullOrWhiteSpace(check.ChecksumUrl) || string.IsNullOrWhiteSpace(check.MetadataUrl) || string.IsNullOrWhiteSpace(check.BundleUrl))
-            return new UpdateApplyResult(false, "Нет подготовленного обновления.", null);
+            return new UpdateApplyResult(false, DiagnosticText.Get("SF0141"), null);
         string executable = Path.Combine(_baseDirectory, "sandforge.exe");
-        if (!File.Exists(executable)) return new UpdateApplyResult(false, "Команда update install доступна только в опубликованной win-x64 сборке.", null);
+        if (!File.Exists(executable)) return new UpdateApplyResult(false, DiagnosticText.Get("SF0142"), null);
 
         string assetName = $"SandForge-{check.LatestVersion}-win-x64.zip";
         ValidateReleaseAsset(check.PackageUrl, check.LatestVersion, assetName);
@@ -133,7 +133,7 @@ public sealed class UpdateService
         if (SemanticVersion.TryParse(check.CurrentVersion) is null || SemanticVersion.TryParse(check.LatestVersion) is null ||
             !ReleaseVerifier.IsVersion(check.LatestVersion) ||
             SemanticVersion.Compare(check.LatestVersion, check.CurrentVersion) <= 0)
-            throw new InvalidDataException("Недопустимая версия обновления.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0143"));
         SafePaths.RejectReparsePoints(_updatesDirectory);
         string lockPath = Path.Combine(_updatesDirectory, "update.lock");
         SafePaths.RejectReparsePoints(lockPath);
@@ -141,7 +141,7 @@ public sealed class UpdateService
         {
             using FileStream claim = new(lockPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         }
-        catch (IOException) { return new UpdateApplyResult(false, "Обновление уже выполняется или требует восстановления.", null); }
+        catch (IOException) { return new UpdateApplyResult(false, DiagnosticText.Get("SF0144"), null); }
         bool handedOff = false;
         try
         {
@@ -165,18 +165,18 @@ public sealed class UpdateService
         await using Stream checksumStream = await checksumResponse.Content.ReadAsStreamAsync(cancellationToken);
         byte[] checksumBuffer = new byte[4097];
         int checksumLength = await checksumStream.ReadAtLeastAsync(checksumBuffer, checksumBuffer.Length, false, cancellationToken);
-        if (checksumLength == checksumBuffer.Length) throw new InvalidDataException("Файл SHA-256 слишком большой.");
+        if (checksumLength == checksumBuffer.Length) throw new InvalidDataException(DiagnosticText.Get("SF0145"));
         string checksumText = Encoding.UTF8.GetString(checksumBuffer, 0, checksumLength).TrimStart('\uFEFF');
         string expectedHash = ParseChecksum(checksumText);
         string actualHash = await ComputeSha256Async(packagePath, cancellationToken);
         if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"SHA-256 обновления не совпадает. Ожидался {expectedHash}, получен {actualHash}.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0146", expectedHash, actualHash));
 
         PackageVerifier.Extract(packagePath, stagePath);
         await PackageVerifier.VerifyAsync(stagePath, check.LatestVersion, cancellationToken);
-        if (!File.Exists(Path.Combine(stagePath, "sandforge.exe"))) throw new InvalidDataException("Package обновления не содержит sandforge.exe.");
+        if (!File.Exists(Path.Combine(stagePath, "sandforge.exe"))) throw new InvalidDataException(DiagnosticText.Get("SF0147"));
         string scriptPath = Path.Combine(versionRoot, "apply-update.ps1");
-        await File.WriteAllTextAsync(scriptPath, BuildApplyScript(), new UTF8Encoding(false), cancellationToken);
+        await File.WriteAllTextAsync(scriptPath, BuildApplyScript(), new UTF8Encoding(true), cancellationToken);
 
         var start = new ProcessStartInfo("powershell.exe")
         {
@@ -202,9 +202,9 @@ public sealed class UpdateService
         start.ArgumentList.Add(check.LatestVersion);
         start.ArgumentList.Add("-LockPath");
         start.ArgumentList.Add(lockPath);
-        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить процесс обновления.");
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException(DiagnosticText.Get("SF0148"));
         handedOff = true;
-        return new UpdateApplyResult(true, $"Обновление до {check.LatestVersion} подготовлено и будет применено после завершения SandForge.", scriptPath);
+        return new UpdateApplyResult(true, DiagnosticText.Get("SF0149", check.LatestVersion), scriptPath);
         }
         finally { if (!handedOff) File.Delete(lockPath); }
     }
@@ -216,19 +216,19 @@ public sealed class UpdateService
         if (response.RequestMessage?.RequestUri is Uri finalUri) ValidateDownloadUrl(finalUri.AbsoluteUri);
         await using Stream input = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using FileStream output = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (response.Content.Headers.ContentLength > maximumBytes) throw new InvalidDataException("Пакет слишком большой.");
+        if (response.Content.Headers.ContentLength > maximumBytes) throw new InvalidDataException(DiagnosticText.Get("SF0150"));
         byte[] buffer = new byte[81920];
         long count = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
         {
-            if (read > maximumBytes - count) throw new InvalidDataException("Пакет слишком большой.");
+            if (read > maximumBytes - count) throw new InvalidDataException(DiagnosticText.Get("SF0150"));
             await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             count += read;
         }
     }
 
-    private static string BuildApplyScript() => """
+    private static string BuildApplyScript() => $$$$"""
         param(
           [Parameter(Mandatory=$true)][int]$ProcessId,
           [Parameter(Mandatory=$true)][string]$InstallPath,
@@ -273,7 +273,7 @@ public sealed class UpdateService
           $stdout=Join-Path (Split-Path -Parent $BackupPath) 'self-check.txt'
           $verify=Start-Process -FilePath (Join-Path $InstallPath 'sandforge.exe') -ArgumentList '--version' -RedirectStandardOutput $stdout -Wait -PassThru
           if($verify.ExitCode -ne 0 -or (Get-Content -LiteralPath $stdout -Raw).Trim() -ne "SandForge $Version"){
-            throw "Новая версия не прошла проверку номера версии."
+            throw '{{{{DiagnosticText.Get("Update_SelfCheck").Replace("'", "''", StringComparison.Ordinal)}}}}'
           }
           "SandForge $Version installed at $([DateTimeOffset]::UtcNow.ToString('O'))" | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $InstallPath 'update.log')
           $recovered=$true
@@ -296,7 +296,7 @@ public sealed class UpdateService
     private static string ParseChecksum(string text)
     {
         string value = text.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        if (value.Length != 64 || value.Any(x => !Uri.IsHexDigit(x))) throw new InvalidDataException("Файл SHA-256 релиза имеет неверный формат.");
+        if (value.Length != 64 || value.Any(x => !Uri.IsHexDigit(x))) throw new InvalidDataException(DiagnosticText.Get("SF0151"));
         return value.ToUpperInvariant();
     }
 
@@ -309,16 +309,16 @@ public sealed class UpdateService
     private static void ValidateReleaseAsset(string url, string version, string asset)
     {
         string expected = $"https://github.com/{GitHubReleaseAttestationVerifier.Repository}/releases/download/v{version}/{asset}";
-        if (!url.Equals(expected, StringComparison.Ordinal)) throw new InvalidDataException("URL не соответствует официальному артефакту релиза.");
+        if (!url.Equals(expected, StringComparison.Ordinal)) throw new InvalidDataException(DiagnosticText.Get("SF0152"));
     }
 
     private static void ValidateDownloadUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidDataException("URL обновления должен использовать HTTPS.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0153"));
         if (!uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) &&
             !uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("URL обновления ведёт на недоверенный host.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0154"));
     }
 
     private static string NormalizeVersion(string value) => value.Trim().TrimStart('v', 'V');
@@ -326,7 +326,7 @@ public sealed class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.6.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SandForge", typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.7.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }

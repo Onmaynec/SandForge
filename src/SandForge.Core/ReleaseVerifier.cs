@@ -1,3 +1,4 @@
+using SandForge.Domain;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -27,7 +28,7 @@ public sealed class GitHubReleaseAttestationVerifier : IReleaseAttestationVerifi
     {
         string executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI", "gh.exe");
         if (!OperatingSystem.IsWindows() || !Path.IsPathFullyQualified(executable) || !File.Exists(executable))
-            throw new InvalidDataException("Для проверки подписи установите официальный GitHub CLI в Program Files/GitHub CLI и выполните gh auth login.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0025"));
         SafePaths.RejectReparsePoints(executable);
         var start = new ProcessStartInfo(executable)
         {
@@ -42,7 +43,7 @@ public sealed class GitHubReleaseAttestationVerifier : IReleaseAttestationVerifi
             "--source-digest", commit, "--deny-self-hosted-runners", "--format", "json",
             "--jq", ".[].verificationResult.signature.certificate.sourceRepositoryIdentifier" })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidDataException("Не удалось запустить проверку attestation.");
+        using var process = Process.Start(start) ?? throw new InvalidDataException(DiagnosticText.Get("SF0026"));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         try
@@ -53,10 +54,10 @@ public sealed class GitHubReleaseAttestationVerifier : IReleaseAttestationVerifi
             string[] ids = (await stdout).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             _ = await stderr;
             if (process.ExitCode != 0 || ids.Length == 0 || ids.Any(id => id != RepositoryId))
-                throw new InvalidDataException("Не подтверждена GitHub attestation официального release workflow. Проверьте GitHub CLI, авторизацию и bundle.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0027"));
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        { throw new InvalidDataException("Истекло время проверки подписи релиза."); }
+        { throw new InvalidDataException(DiagnosticText.Get("SF0028")); }
         finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
     }
 }
@@ -76,17 +77,17 @@ public sealed class ReleaseVerifier(IReleaseAttestationVerifier? attestation = n
         foreach (string path in new[] { package, metadataPath, bundlePath }) SafePaths.RejectReparsePoints(path);
         if (new FileInfo(metadataPath).Length is <= 0 or > MaximumMetadataBytes ||
             new FileInfo(bundlePath).Length is <= 0 or > MaximumBundleBytes)
-            throw new InvalidDataException("Недопустимый размер release metadata или attestation bundle.");
+            throw new InvalidDataException(DiagnosticText.Get("SF0029"));
         // Keep metadata and bundle in a private snapshot during attestation verification.
         string stage = Directory.CreateTempSubdirectory("sandforge-release-").FullName;
         try
         {
             byte[] bytes = await File.ReadAllBytesAsync(metadataPath, token);
-            if (bytes.Length > MaximumMetadataBytes) throw new InvalidDataException("Release metadata слишком велика.");
+            if (bytes.Length > MaximumMetadataBytes) throw new InvalidDataException(DiagnosticText.Get("SF0030"));
             using var document = JsonDocument.Parse(bytes);
             PackageVerifier.RejectDuplicateProperties(document.RootElement);
             var metadata = document.RootElement.Deserialize<ReleaseMetadata>(TemplateTrustStore.Json)
-                ?? throw new InvalidDataException("Отсутствует release metadata.");
+                ?? throw new InvalidDataException(DiagnosticText.Get("SF0031"));
             if (metadata.SchemaVersion != 1 || metadata.Product != "SandForge" ||
                 metadata.Repository != GitHubReleaseAttestationVerifier.Repository || !IsVersion(metadata.Version) ||
                 (expectedVersion is not null && metadata.Version != expectedVersion) ||
@@ -94,17 +95,17 @@ public sealed class ReleaseVerifier(IReleaseAttestationVerifier? attestation = n
                 metadata.RuntimeIdentifier != "win-x64" || metadata.Artifact != $"SandForge-{metadata.Version}-win-x64.zip" ||
                 metadata.Size is <= 0 or > PackageVerifier.MaximumPackageBytes ||
                 metadata.Sha256 is null || metadata.Sha256.Length != 64 || metadata.Sha256.Any(c => !Uri.IsHexDigit(c)))
-                throw new InvalidDataException("Некорректная release metadata.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0032"));
             string stagedMetadata = Path.Combine(stage, "release.json");
             string stagedBundle = Path.Combine(stage, "bundle.jsonl");
             await File.WriteAllBytesAsync(stagedMetadata, bytes, token);
             byte[] bundle = await File.ReadAllBytesAsync(bundlePath, token);
-            if (bundle.Length > MaximumBundleBytes) throw new InvalidDataException("Attestation bundle слишком велик.");
+            if (bundle.Length > MaximumBundleBytes) throw new InvalidDataException(DiagnosticText.Get("SF0033"));
             await File.WriteAllBytesAsync(stagedBundle, bundle, token);
             await _attestation.VerifyAsync(stagedMetadata, stagedBundle, metadata.Commit, token);
             await using var stream = File.OpenRead(package);
             if (stream.Length != metadata.Size || !Convert.ToHexString(await SHA256.HashDataAsync(stream, token)).Equals(metadata.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Архив не соответствует подписанной release metadata.");
+                throw new InvalidDataException(DiagnosticText.Get("SF0034"));
             return metadata;
         }
         finally { Directory.Delete(stage, true); }
