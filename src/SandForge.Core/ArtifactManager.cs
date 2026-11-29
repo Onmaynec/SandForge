@@ -19,6 +19,22 @@ public sealed class ArtifactManager(long maximumTotalBytes = 1024L * 1024 * 1024
         var collectors = new List<CollectorResult>();
         Directory.CreateDirectory(workspace.Artifacts);
 
+        foreach (var extension in CollectorResultImporter.ReadPlan(workspace))
+        {
+            foreach (string phase in CollectorContracts.Phases(extension.Manifest))
+            {
+                var imported = await CollectorResultImporter.ImportAsync(workspace, extension, phase, remaining, MaximumArtifacts - artifacts.Count, cancellationToken);
+                collectors.Add(imported.Result);
+                foreach (var artifact in imported.Artifacts)
+                {
+                    seen.Add(artifact.RelativePath);
+                    artifacts.Add(artifact);
+                    remaining -= artifact.Size;
+                }
+                truncated |= imported.Truncated;
+            }
+        }
+
         if (Directory.Exists(workspace.Output))
         {
             foreach (string source in SafePaths.EnumerateFiles(workspace.Output))
@@ -26,6 +42,8 @@ public sealed class ArtifactManager(long maximumTotalBytes = 1024L * 1024 * 1024
                 cancellationToken.ThrowIfCancellationRequested();
                 if (artifacts.Count >= MaximumArtifacts) { truncated = true; break; }
                 string relative = Path.GetRelativePath(workspace.Output, source).Replace('\\', '/');
+                if (relative.StartsWith(".sandforge/sdk/", StringComparison.OrdinalIgnoreCase) ||
+                    relative.StartsWith(".sandforge/collectors/sdk/", StringComparison.OrdinalIgnoreCase)) continue;
                 if (relative.Equals(".sandforge/completed.json", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals(".sandforge/bootstrap-error.txt", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals(".sandforge/completed.tmp", StringComparison.OrdinalIgnoreCase)) continue;

@@ -216,6 +216,8 @@ internal sealed class TuiApplication
         table.AddRow(_text["Security_Timeout"], Markup.Escape(plan.Session.Timeout.ToString()));
         table.AddRow(_text["Security_Mounts"], plan.Mounts.Count.ToString(_text.Culture));
         table.AddRow(_text["Security_Collectors"], Markup.Escape(string.Join(", ", plan.ArtifactCollectors)));
+        foreach (var extension in plan.CollectorExtensions)
+            table.AddRow(Markup.Escape(extension.Manifest.Id + "@" + extension.Manifest.Version), Markup.Escape($"{extension.Manifest.Phase}; {string.Join(", ", extension.Manifest.Capabilities)}; SHA-256 {extension.ManifestSha256}"));
         AnsiConsole.Write(table);
 
         if (plan.Security.Findings.Count == 0)

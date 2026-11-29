@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "product": "SandForge",
+  "kind": "collector",
+  "id": "sdk-system",
+  "name": "Guest system summary",
+  "version": "1.0.0",
+  "phase": "both",
+  "capabilities": ["guest.system.read", "guest.processes.read"],
+  "timeoutSeconds": 15,
+  "maximumItems": 200,
+  "maximumBytes": 65536,
+  "steps": [
+    {"id": "os", "type": "system-info"},
+    {"id": "processes", "type": "process-summary"}
+  ]
+}

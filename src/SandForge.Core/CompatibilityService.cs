@@ -74,6 +74,18 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         },
         new()
         {
+            Id = "collector-manifest", DisplayName = "Collector SDK manifest", CurrentVersion = 1, SupportedVersions = [1],
+            Syntax = ContractSyntax.Json, SchemaFile = "schemas/collector-manifest.schema.json",
+            FileNames = ["collector-manifest.json"]
+        },
+        new()
+        {
+            Id = "collector-result", DisplayName = "Collector SDK result", CurrentVersion = 1, SupportedVersions = [1],
+            Syntax = ContractSyntax.Json, SchemaFile = "schemas/collector-result.schema.json",
+            FileNames = ["collector-result.json"]
+        },
+        new()
+        {
             Id = "release-metadata", DisplayName = "Signed release metadata", CurrentVersion = 1, SupportedVersions = [1],
             Syntax = ContractSyntax.Json, SchemaFile = "schemas/release-metadata.schema.json",
             FileNames = ["release.json"]
@@ -140,6 +152,8 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
         if (root.ValueKind != JsonValueKind.Object) return null;
         if ((Has(root, "session") && Has(root, "language")) || IsRawLegacyReport(root)) return FindContract("report");
         if (Has(root, "sessionId") && Has(root, "targetExitCode")) return FindContract("completion-marker");
+        if (Has(root, "kind") && Has(root, "steps")) return FindContract("collector-manifest");
+        if (Has(root, "collectorId") && Has(root, "manifestSha256")) return FindContract("collector-result");
         if (Has(root, "entryPoint") && Has(root, "files")) return FindContract("template-package");
         if (Has(root, "fingerprint") && Has(root, "signatureValue")) return FindContract("template-signature");
         if (Has(root, "commit") && Has(root, "artifact")) return FindContract("release-metadata");
@@ -200,6 +214,8 @@ public sealed class CompatibilityService(ITemplateEngine templateEngine)
 
         switch (contract.Id)
         {
+            case "collector-manifest": _ = CollectorContracts.ParseManifest(System.Text.Encoding.UTF8.GetBytes(root.GetRawText())); break;
+            case "collector-result": _ = CollectorContracts.ParseResult(System.Text.Encoding.UTF8.GetBytes(root.GetRawText())); break;
             case "config": ValidateConfig(root, version, errors); break;
             case "report": ValidateReport(root, version, errors); break;
             case "completion-marker": ValidateCompletionMarker(root, errors); break;

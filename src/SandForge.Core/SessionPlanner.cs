@@ -61,6 +61,7 @@ public sealed class SessionPlanner(ISecurityPolicyEngine securityPolicyEngine, s
             CacheMaximumSizeMb = template.Cache.MaximumSizeMb,
             Target = template.Target,
             ArtifactCollectors = template.ArtifactCollectors.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+            CollectorExtensions = new CollectorPackageService(_dataDirectory).Resolve(template.ArtifactCollectors.Distinct(StringComparer.OrdinalIgnoreCase)),
             ProvisioningFailurePolicy = template.Provisioning.FailurePolicy,
             Packages = template.Provisioning.Packages,
             Installers = installers,

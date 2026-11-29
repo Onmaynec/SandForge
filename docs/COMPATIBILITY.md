@@ -1,4 +1,4 @@
-# Контракты совместимости SandForge 0.7.0
+# Контракты совместимости SandForge 0.8.0
 
 | Контракт | Текущая версия | Читаемые версии | Deprecated |
 |---|---:|---|---|
@@ -9,6 +9,8 @@
 | package-manifest | 1 | 1 | — |
 | template-package | 1 | 1 | — |
 | template-signature | 1 | 1 | — |
+| collector-manifest | 1 | 1 | — |
+| collector-result | 1 | 1 | — |
 | release-metadata | 1 | 1 | — |
 
 Машинно-читаемый каталог: [schemas/catalog.json](../schemas/catalog.json). JSON Schema описывает **текущий** формат, runtime также читает явно перечисленные исторические форматы. Структурная проверка schema не заменяет security policy, проверку файловых хешей и криптографическую проверку подписей.

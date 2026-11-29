@@ -1,6 +1,6 @@
 # 🗺️ Roadmap SandForge
 
-Актуальная стабильная версия: **`0.7.0`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
+Актуальная стабильная версия: **`0.8.0`**. Релизные сборки: [GitHub Releases](https://github.com/Onmaynec/SandForge/releases).
 
 ## ✅ 0.1.0-alpha — Безопасный сквозной сценарий
 
@@ -86,11 +86,24 @@
 - [x] отдельный CI для fixtures, локализации и проверки гостевого скрипта;
 - [ ] ручная приёмка полного сценария на Windows Sandbox.
 
+## ✅ 0.8.0 — Collector SDK
+
+- [x] декларативные подписанные пакеты .sfcollector, явное локальное доверие;
+- [x] versioned manifest/result contracts, allow-list гостевых операций и capabilities;
+- [x] before/after, timeout/partial, квоты и проверенный импорт;
+- [x] пример, документация SDK и CI harness;
+- [ ] ручная приёмка полного сценария внутри Windows Sandbox.
+
+## 🎯 0.9.0 — Backend abstraction
+
+- [ ] capability model и контракт backend; диагностический fake backend для тестов;
+- [ ] дальнейший план альтернативных изолированных backends без ослабления безопасности.
+
 ## 🎯 1.0.0 — Стабильная платформа
 
 - [~] окончательно зафиксировать compatibility policy и миграции — [#14](https://github.com/Onmaynec/SandForge/issues/14);
 - [ ] завершить RU/EN локализацию Core/guest — [#13](https://github.com/Onmaynec/SandForge/issues/13);
-- [ ] Collector SDK — [#16](https://github.com/Onmaynec/SandForge/issues/16);
+- [~] Collector SDK (реализован, ручная приёмка) — [#16](https://github.com/Onmaynec/SandForge/issues/16);
 - [ ] несколько sandbox backends — [#17](https://github.com/Onmaynec/SandForge/issues/17);
 - [ ] внешний security review — [#18](https://github.com/Onmaynec/SandForge/issues/18).
 
@@ -98,8 +111,8 @@
 
 1. `0.6.0`: trust model и подписи — реализовано;
 2. локализация Core/guest и стабильные миграции — реализованы в 0.7.0; ручная приёмка остаётся;
-3. Collector SDK (следующая версия 0.8.0);
-4. Collector SDK и backend abstraction;
+3. Collector SDK — реализован в 0.8.0; ручная приёмка остаётся;
+4. Backend abstraction (следующая версия 0.9.0);
 5. внешний security review и подготовка `1.0.0`.
 
 Каждый незавершённый крупный пункт представлен отдельной задачей в GitHub Issues с актуальным статусом и критериями готовности.
